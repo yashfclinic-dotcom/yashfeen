@@ -19,8 +19,8 @@
             taupe: '#BDB4A5',
             forest: '#14261D',
             forestDark: '#111815',
-            crimson: '#B91C1C',
-            crimsonDark: '#991B1B',
+            royal: '#7C3AED',
+            royalDark: '#5B21B6',
             gold: '#9A7847',
             goldSoft: '#F0E6D5',
             ink: '#111111',
@@ -49,21 +49,37 @@
       top: 0;
       z-index: 100;
       width: 100%;
-      background-color: #111815;
-      border-bottom: 3px solid #B91C1C;
+      background: linear-gradient(90deg, #111815 0%, #1E1336 55%, #111815 100%);
+      border-bottom: 3px solid #7C3AED;
+      box-shadow: 0 4px 20px rgba(124, 58, 237, 0.22);
     }
     .card {
       background: #FFFFFF;
       border: 1.5px solid #BDB4A5;
       border-radius: 18px;
-      transition: box-shadow 0.2s ease, transform 0.2s ease;
+      transition: box-shadow 0.22s ease, transform 0.22s ease, border-color 0.22s ease;
     }
     .card-hover:hover {
-      box-shadow: 0 12px 28px -12px rgba(17, 24, 21, 0.28);
+      box-shadow: 0 14px 30px -10px rgba(124, 58, 237, 0.28);
+      border-color: #7C3AED;
       transform: translateY(-2px);
+    }
+    .purple-glow:hover {
+      box-shadow: 0 6px 20px -4px rgba(124, 58, 237, 0.45);
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Zoom viewer smooth scroll area */
+    .rx-zoom-scroll {
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+      background: radial-gradient(circle at top, #F5F3FF 0%, #EDE9FE 40%, #DDD6FE 100%);
+    }
+    .rx-zoom-canvas {
+      transform-origin: top center;
+      transition: transform 0.18s ease;
+    }
 
     /* STRICT 1-PAGE LANDSCAPE PRINT */
     @page {
@@ -104,17 +120,68 @@
 </head>
 <body class="min-h-screen flex flex-col bg-ivory text-ink">
 
-  <!-- TOASTS, MODAL & PRINT CONTAINER -->
-  <div id="toast-container" class="no-print fixed bottom-20 sm:bottom-5 right-4 z-[120] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+  <!-- TOASTS, MODAL, ZOOM VIEWER & PRINT CONTAINER -->
+  <div id="toast-container" class="no-print fixed bottom-20 sm:bottom-5 right-4 z-[130] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
 
   <div id="app-modal" class="no-print hidden fixed inset-0 z-[110] bg-black/60 backdrop-blur-xs items-center justify-center p-4">
     <div class="bg-white border-2 border-forest rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
-      <div class="bg-forestDark text-white px-5 py-3.5 flex items-center justify-between border-b-2 border-crimson">
+      <div class="bg-forestDark text-white px-5 py-3.5 flex items-center justify-between border-b-2 border-royal">
         <h3 id="modal-title" class="font-editorial text-xl font-bold tracking-wide">Notice</h3>
         <button type="button" onclick="closeModal()" class="text-white/80 hover:text-white text-lg font-bold leading-none">&times;</button>
       </div>
       <div id="modal-body" class="p-5 text-ink"></div>
       <div id="modal-footer" class="px-5 py-3.5 bg-sand/70 border-t border-taupe flex flex-wrap justify-end gap-2"></div>
+    </div>
+  </div>
+
+  <!-- INTERACTIVE PRESCRIPTION VIEW & ZOOM MODAL -->
+  <div id="rx-zoom-modal" class="no-print hidden fixed inset-0 z-[120] bg-black/75 backdrop-blur-sm flex-col">
+    <!-- Viewer Toolbar -->
+    <div class="bg-gradient-to-r from-forestDark via-[#2E1065] to-forestDark text-white px-3 sm:px-6 py-3 border-b-2 border-royal flex flex-wrap items-center justify-between gap-2 shadow-lg shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-full bg-royal text-white flex items-center justify-center text-sm shrink-0">
+          <i class="fa-solid fa-magnifying-glass-plus"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="font-editorial text-lg sm:text-xl font-bold leading-tight truncate" id="rx-zoom-title">Prescription Preview &amp; Zoom</div>
+          <div class="text-[10px] text-purple-200 font-semibold uppercase tracking-wider truncate" id="rx-zoom-subtitle">Scroll to inspect • 50%–200% Zoom</div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <!-- Single / 2-Up Toggle -->
+        <div class="inline-flex rounded-full bg-white/10 p-0.5 border border-white/20">
+          <button type="button" id="rx-mode-single" onclick="setRxZoomMode('single')" class="px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-extrabold bg-royal text-white transition">Single Copy</button>
+          <button type="button" id="rx-mode-twoup" onclick="setRxZoomMode('twoup')" class="px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-bold text-purple-200 hover:text-white transition">2-Up A4</button>
+        </div>
+
+        <!-- Zoom Controls -->
+        <div class="inline-flex items-center gap-1 rounded-full bg-white/10 px-1.5 py-0.5 border border-white/20">
+          <button type="button" onclick="adjustRxZoom(-15)" title="Zoom Out" class="w-7 h-7 rounded-full hover:bg-white/20 flex items-center justify-center text-xs font-extrabold transition">
+            <i class="fa-solid fa-minus"></i>
+          </button>
+          <span id="rx-zoom-percent" class="min-w-[44px] text-center text-xs font-extrabold text-purple-200">100%</span>
+          <button type="button" onclick="adjustRxZoom(15)" title="Zoom In" class="w-7 h-7 rounded-full hover:bg-white/20 flex items-center justify-center text-xs font-extrabold transition">
+            <i class="fa-solid fa-plus"></i>
+          </button>
+          <button type="button" onclick="resetRxZoom()" class="px-2 py-1 rounded-full hover:bg-white/20 text-[10px] font-extrabold uppercase tracking-wider transition">Reset</button>
+        </div>
+
+        <!-- Print & Close -->
+        <button type="button" onclick="printFromZoomViewer()" class="px-3.5 py-1.5 rounded-full bg-royal hover:bg-royalDark text-white text-xs font-extrabold transition purple-glow">
+          <i class="fa-solid fa-print mr-1"></i>Print
+        </button>
+        <button type="button" onclick="closeRxZoomViewer()" aria-label="Close Preview" class="w-8 h-8 rounded-full bg-white/15 hover:bg-royal text-white flex items-center justify-center text-base font-bold transition">
+          &times;
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrollable Zoom Area -->
+    <div id="rx-zoom-scroll-area" class="rx-zoom-scroll flex-1 p-4 sm:p-6 flex items-start justify-center">
+      <div id="rx-zoom-wrapper" class="inline-block pb-12">
+        <div id="rx-zoom-content" class="rx-zoom-canvas bg-white shadow-2xl rounded-xl border-2 border-purple-200 p-2 sm:p-3"></div>
+      </div>
     </div>
   </div>
 
@@ -127,32 +194,32 @@
     <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 flex-nowrap">
       <!-- Brand -->
       <button type="button" onclick="navigateTo('public')" class="flex items-center gap-2.5 text-left min-w-0 shrink">
-        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-crimson text-white border-2 border-white flex items-center justify-center font-editorial text-xl font-bold shrink-0 shadow">Y</div>
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-royal text-white border-2 border-white flex items-center justify-center font-editorial text-xl font-bold shrink-0 shadow">Y</div>
         <div class="leading-tight min-w-0">
           <div class="font-editorial font-bold text-lg sm:text-2xl text-white tracking-wider truncate">YASHFEEN CLINIC</div>
-          <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.16em] text-red-300 truncate">Morshi, Maharashtra</div>
+          <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.16em] text-purple-300 truncate">Morshi, Maharashtra</div>
         </div>
       </button>
 
-      <!-- Always-visible Bold Crimson Login Button -->
+      <!-- Always-visible Bold Royal Purple Login Button -->
       <div class="flex items-center gap-2 shrink-0">
         <a href="tel:9422583192" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/20 transition whitespace-nowrap">
-          <i class="fa-solid fa-phone text-red-400"></i> 9422583192
+          <i class="fa-solid fa-phone text-purple-400"></i> 9422583192
         </a>
-        <button type="button" onclick="navigateTo('login')" class="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full bg-crimson hover:bg-crimsonDark text-white text-xs font-extrabold uppercase tracking-wider border border-white/30 shadow-md transition whitespace-nowrap">
+        <button type="button" onclick="navigateTo('login')" class="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full bg-royal hover:bg-royalDark text-white text-xs font-extrabold uppercase tracking-wider border border-white/30 shadow-md transition whitespace-nowrap purple-glow">
           <i class="fa-solid fa-right-to-bracket"></i> <span>Login</span>
         </button>
       </div>
     </div>
 
     <!-- Clean Scrollable Navigation Strip (Mobile + Desktop) -->
-    <nav class="bg-forest border-t border-white/10">
+    <nav class="bg-forest border-t border-purple-500/20">
       <div class="max-w-7xl mx-auto px-3 sm:px-6 flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar py-1.5">
-        <button type="button" onclick="navigateTo('public')" class="px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold text-white hover:bg-crimson transition whitespace-nowrap">Home</button>
-        <button type="button" onclick="scrollToSection('services')" class="px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold text-white hover:bg-crimson transition whitespace-nowrap">Services</button>
-        <button type="button" onclick="scrollToSection('doctors')" class="px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold text-white hover:bg-crimson transition whitespace-nowrap">Doctors</button>
-        <button type="button" onclick="scrollToSection('booking')" class="px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold bg-crimson/90 text-white hover:bg-crimsonDark transition whitespace-nowrap">Book Appointment</button>
-        <button type="button" onclick="scrollToSection('contact')" class="px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold text-white hover:bg-crimson transition whitespace-nowrap">Contact</button>
+        <button type="button" onclick="navigateTo('public')" class="px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold text-white hover:bg-royal transition whitespace-nowrap">Home</button>
+        <button type="button" onclick="scrollToSection('services')" class="px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold text-white hover:bg-royal transition whitespace-nowrap">Services</button>
+        <button type="button" onclick="scrollToSection('doctors')" class="px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold text-white hover:bg-royal transition whitespace-nowrap">Doctors</button>
+        <button type="button" onclick="scrollToSection('booking')" class="px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold bg-royal/90 text-white hover:bg-royalDark transition whitespace-nowrap purple-glow">Book Appointment</button>
+        <button type="button" onclick="scrollToSection('contact')" class="px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold text-white hover:bg-royal transition whitespace-nowrap">Contact</button>
       </div>
     </nav>
   </header>
@@ -162,20 +229,20 @@
   <!-- =================================================================== -->
   <main id="view-public" class="flex-1">
     <!-- Hero -->
-    <section class="relative overflow-hidden bg-gradient-to-b from-sand/80 via-ivory to-ivory py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-b-2 border-taupe">
+    <section class="relative overflow-hidden bg-gradient-to-b from-purple-50/70 via-ivory to-ivory py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-b-2 border-taupe">
       <div class="max-w-7xl mx-auto grid lg:grid-cols-12 gap-8 items-center">
         <div class="lg:col-span-7 space-y-5">
-          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-crimson text-white text-[11px] font-extrabold uppercase tracking-[0.14em] shadow-sm">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-royal text-white text-[11px] font-extrabold uppercase tracking-[0.14em] shadow-sm">
             <i class="fa-solid fa-clock"></i> OPD: 11 AM–3 PM &bull; 6 PM–9 PM
           </div>
           <h1 class="font-editorial text-4xl sm:text-6xl font-bold text-forestDark leading-[1.05]">
-            Trusted Healthcare for <span class="text-crimson">Skin, Hair</span> &amp; Family Wellness
+            Trusted Healthcare for <span class="text-royal">Skin, Hair</span> &amp; Family Wellness
           </h1>
           <p class="text-sm sm:text-base text-inkSoft leading-relaxed max-w-xl font-semibold">
             Welcome to <strong class="text-forestDark">YASHFEEN CLINIC</strong>, Opposite Deep Cycle Zone, Warud Road, Morshi, Maharashtra. Calm, respectful consultations tailored to every patient within verified professional scope.
           </p>
           <div class="flex flex-wrap gap-3 pt-1">
-            <button type="button" onclick="scrollToSection('booking')" class="px-7 py-3.5 rounded-full bg-crimson hover:bg-crimsonDark text-white text-xs font-extrabold uppercase tracking-[0.14em] transition shadow-md">
+            <button type="button" onclick="scrollToSection('booking')" class="px-7 py-3.5 rounded-full bg-royal hover:bg-royalDark text-white text-xs font-extrabold uppercase tracking-[0.14em] transition shadow-md purple-glow">
               <i class="fa-regular fa-calendar-check mr-1.5"></i>Book Appointment
             </button>
             <button type="button" onclick="scrollToSection('services')" class="px-7 py-3.5 rounded-full border-2 border-forest bg-white text-forestDark text-xs font-extrabold uppercase tracking-[0.14em] hover:bg-sand transition">
@@ -189,8 +256,8 @@
             <img src="https://images.unsplash.com/photo-1629909613654-28e377c37b09?auto=format&fit=crop&w=1000&q=80" alt="Yashfeen Clinic serene interior" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='https://placehold.co/900x520/14261D/FFFFFF?text=YASHFEEN+CLINIC';" />
           </div>
           <div class="card p-5 shadow-md relative overflow-hidden">
-            <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-forestDark via-crimson to-forestDark"></div>
-            <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] text-crimson mb-1">Clinic Overview</div>
+            <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-forestDark via-royal to-purple-400"></div>
+            <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] text-royal mb-1">Clinic Overview</div>
             <h2 class="font-editorial text-2xl sm:text-3xl font-bold text-forestDark mb-3">OPD Hours &amp; Contact</h2>
             <div class="space-y-2.5 text-xs">
               <div class="flex justify-between gap-4 pb-2 border-b border-taupe">
@@ -203,7 +270,7 @@
               </div>
               <div class="flex justify-between gap-4 pb-2 border-b border-taupe">
                 <span class="uppercase tracking-wider text-inkSoft font-bold">Contact / WhatsApp</span>
-                <span class="font-extrabold text-crimson text-sm">9422583192</span>
+                <span class="font-extrabold text-royal text-sm">9422583192</span>
               </div>
               <div class="flex justify-between gap-4">
                 <span class="uppercase tracking-wider text-inkSoft font-bold">Address</span>
@@ -218,7 +285,7 @@
     <!-- Services -->
     <section id="services" class="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
       <div class="mb-10">
-        <div class="text-[11px] font-extrabold uppercase tracking-[0.2em] text-crimson mb-1">Our Focus</div>
+        <div class="text-[11px] font-extrabold uppercase tracking-[0.2em] text-royal mb-1">Our Focus</div>
         <h2 class="font-editorial text-3xl sm:text-5xl font-bold text-forestDark">Signature Healthcare Services</h2>
       </div>
       <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -233,7 +300,7 @@
             </div>
           </div>
           <div class="px-5 pb-5">
-            <button type="button" onclick="preselectCategory('Skin Care')" class="text-left text-[11px] font-extrabold uppercase tracking-[0.12em] text-crimson hover:text-forestDark transition">Book Skin Visit →</button>
+            <button type="button" onclick="preselectCategory('Skin Care')" class="text-left text-[11px] font-extrabold uppercase tracking-[0.12em] text-royal hover:text-forestDark transition">Book Skin Visit →</button>
           </div>
         </div>
 
@@ -248,7 +315,7 @@
             </div>
           </div>
           <div class="px-5 pb-5">
-            <button type="button" onclick="preselectCategory('Hair & Scalp Care')" class="text-left text-[11px] font-extrabold uppercase tracking-[0.12em] text-crimson hover:text-forestDark transition">Book Hair Visit →</button>
+            <button type="button" onclick="preselectCategory('Hair & Scalp Care')" class="text-left text-[11px] font-extrabold uppercase tracking-[0.12em] text-royal hover:text-forestDark transition">Book Hair Visit →</button>
           </div>
         </div>
 
@@ -263,7 +330,7 @@
             </div>
           </div>
           <div class="px-5 pb-5">
-            <button type="button" onclick="preselectCategory('Women\'s Healthcare')" class="text-left text-[11px] font-extrabold uppercase tracking-[0.12em] text-crimson hover:text-forestDark transition">Book Consultation →</button>
+            <button type="button" onclick="preselectCategory('Women\'s Healthcare')" class="text-left text-[11px] font-extrabold uppercase tracking-[0.12em] text-royal hover:text-forestDark transition">Book Consultation →</button>
           </div>
         </div>
 
@@ -278,7 +345,7 @@
             </div>
           </div>
           <div class="px-5 pb-5">
-            <button type="button" onclick="preselectCategory('General Healthcare Consultation')" class="text-left text-[11px] font-extrabold uppercase tracking-[0.12em] text-crimson hover:text-forestDark transition">Book General Visit →</button>
+            <button type="button" onclick="preselectCategory('General Healthcare Consultation')" class="text-left text-[11px] font-extrabold uppercase tracking-[0.12em] text-royal hover:text-forestDark transition">Book General Visit →</button>
           </div>
         </div>
       </div>
@@ -301,30 +368,30 @@
     <section id="doctors" class="py-16 px-4 sm:px-6 lg:px-8 bg-sand/70 border-y-2 border-taupe">
       <div class="max-w-5xl mx-auto">
         <div class="text-center mb-10">
-          <div class="text-[11px] font-extrabold uppercase tracking-[0.2em] text-crimson mb-1">Our Practitioners</div>
+          <div class="text-[11px] font-extrabold uppercase tracking-[0.2em] text-royal mb-1">Our Practitioners</div>
           <h2 class="font-editorial text-3xl sm:text-5xl font-bold text-forestDark">Meet Our Doctors</h2>
         </div>
         <div class="grid md:grid-cols-2 gap-6">
           <div class="card card-hover p-7">
-            <div class="w-24 h-24 rounded-full overflow-hidden border-4 border-crimson/80 mb-4 bg-forest">
+            <div class="w-24 h-24 rounded-full overflow-hidden border-4 border-royal/80 mb-4 bg-forest shadow-md">
               <img src="https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=400&q=80" alt="Dr. Ahesan Ubed Khan" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='https://placehold.co/240x240/14261D/FFFFFF?text=AK';" />
             </div>
             <h3 class="font-editorial text-3xl font-bold text-forestDark">Dr. Ahesan Ubed Khan</h3>
-            <div class="text-xs font-extrabold uppercase tracking-[0.16em] text-crimson mt-1">BHMS, PGDCC</div>
+            <div class="text-xs font-extrabold uppercase tracking-[0.16em] text-royal mt-1">BHMS, PGDCC</div>
             <p class="text-xs text-inkSoft mt-2 font-semibold">Registration details entered after verification</p>
-            <button type="button" onclick="preselectDoctor('dr.ahesan')" class="mt-5 px-6 py-2.5 rounded-full bg-forest hover:bg-crimson text-white text-[11px] font-extrabold uppercase tracking-[0.12em] transition">
+            <button type="button" onclick="preselectDoctor('dr.ahesan')" class="mt-5 px-6 py-2.5 rounded-full bg-forest hover:bg-royal text-white text-[11px] font-extrabold uppercase tracking-[0.12em] transition purple-glow">
               Book with Dr. Ahesan
             </button>
           </div>
 
           <div class="card card-hover p-7">
-            <div class="w-24 h-24 rounded-full overflow-hidden border-4 border-crimson/80 mb-4 bg-forest">
-              <img src="Image" alt="Dr. Javeriya Sadaf" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='https://placehold.co/240x240/B91C1C/FFFFFF?text=JS';" />
+            <div class="w-24 h-24 rounded-full overflow-hidden border-4 border-royal/80 mb-4 bg-forest shadow-md">
+              <img src="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=400&q=80" alt="Dr. Javeriya Sadaf" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='https://placehold.co/240x240/7C3AED/FFFFFF?text=JS';" />
             </div>
             <h3 class="font-editorial text-3xl font-bold text-forestDark">Dr. Javeriya Sadaf</h3>
-            <div class="text-xs font-extrabold uppercase tracking-[0.16em] text-crimson mt-1">BHMS, PGDCC</div>
+            <div class="text-xs font-extrabold uppercase tracking-[0.16em] text-royal mt-1">BHMS, PGDCC</div>
             <p class="text-xs text-inkSoft mt-2 font-semibold">Registration details entered after verification</p>
-            <button type="button" onclick="preselectDoctor('dr.javeriya')" class="mt-5 px-6 py-2.5 rounded-full bg-forest hover:bg-crimson text-white text-[11px] font-extrabold uppercase tracking-[0.12em] transition">
+            <button type="button" onclick="preselectDoctor('dr.javeriya')" class="mt-5 px-6 py-2.5 rounded-full bg-forest hover:bg-royal text-white text-[11px] font-extrabold uppercase tracking-[0.12em] transition purple-glow">
               Book with Dr. Javeriya
             </button>
           </div>
@@ -336,7 +403,7 @@
     <section id="booking" class="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
       <div class="grid lg:grid-cols-12 gap-8 items-start">
         <div class="lg:col-span-5 space-y-4">
-          <div class="text-[11px] font-extrabold uppercase tracking-[0.2em] text-crimson">Online Booking</div>
+          <div class="text-[11px] font-extrabold uppercase tracking-[0.2em] text-royal">Online Booking</div>
           <h2 class="font-editorial text-3xl sm:text-5xl font-bold text-forestDark leading-tight">Book Your Consultation</h2>
           <p class="text-sm text-inkSoft leading-relaxed font-semibold">
             Choose your preferred doctor, consultation category, date, and available time slot. Booked slots are locked automatically to prevent double booking.
@@ -345,7 +412,7 @@
             <div><strong class="text-forestDark">Address:</strong> Opposite Deep Cycle Zone, Warud Road, Morshi, Maharashtra</div>
             <div><strong class="text-forestDark">Morning OPD:</strong> 11:00 AM – 3:00 PM</div>
             <div><strong class="text-forestDark">Evening OPD:</strong> 6:00 PM – 9:00 PM</div>
-            <div><strong class="text-crimson">Contact / WhatsApp:</strong> 9422583192</div>
+            <div><strong class="text-royal">Contact / WhatsApp:</strong> 9422583192</div>
           </div>
         </div>
 
@@ -355,14 +422,14 @@
               <div class="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label class="block font-extrabold uppercase tracking-wider text-[10px] text-inkSoft mb-1.5">Select Doctor *</label>
-                  <select id="book-doctor" onchange="renderBookingSlots()" class="w-full rounded-xl border-2 border-taupe bg-ivory px-3.5 py-2.5 text-sm font-bold text-ink focus:outline-none focus:border-crimson">
+                  <select id="book-doctor" onchange="renderBookingSlots()" class="w-full rounded-xl border-2 border-taupe bg-ivory px-3.5 py-2.5 text-sm font-bold text-ink focus:outline-none focus:border-royal">
                     <option value="dr.ahesan">Dr. Ahesan Ubed Khan (BHMS, PGDCC)</option>
                     <option value="dr.javeriya">Dr. Javeriya Sadaf (BHMS, PGDCC)</option>
                   </select>
                 </div>
                 <div>
                   <label class="block font-extrabold uppercase tracking-wider text-[10px] text-inkSoft mb-1.5">Category *</label>
-                  <select id="book-category" class="w-full rounded-xl border-2 border-taupe bg-ivory px-3.5 py-2.5 text-sm font-bold text-ink focus:outline-none focus:border-crimson">
+                  <select id="book-category" class="w-full rounded-xl border-2 border-taupe bg-ivory px-3.5 py-2.5 text-sm font-bold text-ink focus:outline-none focus:border-royal">
                     <option>Skin Care</option>
                     <option>Hair &amp; Scalp Care</option>
                     <option>Women's Healthcare</option>
@@ -371,11 +438,11 @@
                 </div>
                 <div>
                   <label class="block font-extrabold uppercase tracking-wider text-[10px] text-inkSoft mb-1.5">Select Date *</label>
-                  <input type="date" id="book-date" onchange="renderBookingSlots()" required class="w-full rounded-xl border-2 border-taupe bg-ivory px-3.5 py-2.5 text-sm font-bold text-ink focus:outline-none focus:border-crimson" />
+                  <input type="date" id="book-date" onchange="renderBookingSlots()" required class="w-full rounded-xl border-2 border-taupe bg-ivory px-3.5 py-2.5 text-sm font-bold text-ink focus:outline-none focus:border-royal" />
                 </div>
                 <div>
                   <label class="block font-extrabold uppercase tracking-wider text-[10px] text-inkSoft mb-1.5">Selected Slot *</label>
-                  <input type="text" id="book-slot-display" readonly placeholder="Tap a slot below" class="w-full rounded-xl border-2 border-taupe bg-sand px-3.5 py-2.5 text-sm font-extrabold text-crimson" />
+                  <input type="text" id="book-slot-display" readonly placeholder="Tap a slot below" class="w-full rounded-xl border-2 border-taupe bg-sand px-3.5 py-2.5 text-sm font-extrabold text-royal" />
                 </div>
               </div>
 
@@ -387,15 +454,15 @@
               <div class="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label class="block font-extrabold uppercase tracking-wider text-[10px] text-inkSoft mb-1.5">Patient Name *</label>
-                  <input type="text" id="book-name" required placeholder="Full Name" class="w-full rounded-xl border-2 border-taupe bg-ivory px-3.5 py-2.5 text-sm font-bold text-ink focus:outline-none focus:border-crimson" />
+                  <input type="text" id="book-name" required placeholder="Full Name" class="w-full rounded-xl border-2 border-taupe bg-ivory px-3.5 py-2.5 text-sm font-bold text-ink focus:outline-none focus:border-royal" />
                 </div>
                 <div>
                   <label class="block font-extrabold uppercase tracking-wider text-[10px] text-inkSoft mb-1.5">Mobile Number *</label>
-                  <input type="tel" id="book-phone" required placeholder="10-digit mobile number" class="w-full rounded-xl border-2 border-taupe bg-ivory px-3.5 py-2.5 text-sm font-bold text-ink focus:outline-none focus:border-crimson" />
+                  <input type="tel" id="book-phone" required placeholder="10-digit mobile number" class="w-full rounded-xl border-2 border-taupe bg-ivory px-3.5 py-2.5 text-sm font-bold text-ink focus:outline-none focus:border-royal" />
                 </div>
               </div>
 
-              <button type="submit" class="w-full py-3.5 rounded-full bg-crimson hover:bg-crimsonDark text-white text-xs font-extrabold uppercase tracking-[0.14em] transition shadow-md">
+              <button type="submit" class="w-full py-3.5 rounded-full bg-royal hover:bg-royalDark text-white text-xs font-extrabold uppercase tracking-[0.14em] transition shadow-md purple-glow">
                 Confirm Appointment Request
               </button>
             </form>
@@ -415,22 +482,22 @@
     </section>
 
     <!-- Footer -->
-    <footer id="contact" class="bg-forestDark text-white py-10 px-4 sm:px-6 lg:px-8 mt-auto border-t-4 border-crimson">
+    <footer id="contact" class="bg-forestDark text-white py-10 px-4 sm:px-6 lg:px-8 mt-auto border-t-4 border-royal">
       <div class="max-w-7xl mx-auto grid sm:grid-cols-3 gap-7 text-xs">
         <div>
           <div class="font-editorial text-2xl font-bold tracking-wider">YASHFEEN CLINIC</div>
           <p class="text-white/85 mt-2 font-medium">Opposite Deep Cycle Zone, Warud Road,<br />Morshi, Maharashtra, India.</p>
-          <p class="font-extrabold text-red-300 mt-2">Contact: 9422583192</p>
+          <p class="font-extrabold text-purple-300 mt-2">Contact: 9422583192</p>
         </div>
         <div>
-          <div class="text-[10px] uppercase tracking-[0.2em] text-red-300 font-extrabold mb-2">OPD Timings</div>
+          <div class="text-[10px] uppercase tracking-[0.2em] text-purple-300 font-extrabold mb-2">OPD Timings</div>
           <p class="text-white font-semibold">Morning: 11:00 AM – 3:00 PM</p>
           <p class="text-white font-semibold mt-1">Evening: 6:00 PM – 9:00 PM</p>
         </div>
         <div class="space-y-2">
-          <div class="text-[10px] uppercase tracking-[0.2em] text-red-300 font-extrabold mb-2">Legal &amp; Policies</div>
-          <div><button type="button" onclick="showPrivacyModal()" class="underline text-white hover:text-red-300 font-semibold">Privacy Policy</button></div>
-          <div><button type="button" onclick="showDisclaimerModal()" class="underline text-white hover:text-red-300 font-semibold">Medical Disclaimer (NCH Regulations 2022)</button></div>
+          <div class="text-[10px] uppercase tracking-[0.2em] text-purple-300 font-extrabold mb-2">Legal &amp; Policies</div>
+          <div><button type="button" onclick="showPrivacyModal()" class="underline text-white hover:text-purple-300 font-semibold">Privacy Policy</button></div>
+          <div><button type="button" onclick="showDisclaimerModal()" class="underline text-white hover:text-purple-300 font-semibold">Medical Disclaimer (NCH Regulations 2022)</button></div>
         </div>
       </div>
       <div class="max-w-7xl mx-auto mt-8 pt-4 border-t border-white/15 text-center text-[11px] text-white/75 font-medium">
@@ -442,36 +509,36 @@
   <!-- =================================================================== -->
   <!-- 2. CLEAN ROLE-BASED LOGIN VIEW (STRICTLY NO HINTS)                  -->
   <!-- =================================================================== -->
-  <section id="view-login" class="hidden flex-1 py-12 sm:py-20 px-4 bg-gradient-to-br from-ivory via-sand to-ivory">
+  <section id="view-login" class="hidden flex-1 py-12 sm:py-20 px-4 bg-gradient-to-br from-purple-50 via-sand to-ivory">
     <div class="max-w-md mx-auto">
       <div class="text-center mb-6">
-        <div class="w-14 h-14 rounded-full bg-crimson text-white font-editorial text-3xl font-bold flex items-center justify-center mx-auto border-2 border-forestDark shadow-md mb-3">Y</div>
+        <div class="w-14 h-14 rounded-full bg-royal text-white font-editorial text-3xl font-bold flex items-center justify-center mx-auto border-2 border-forestDark shadow-md mb-3">Y</div>
         <h2 id="login-card-title" class="font-editorial text-4xl font-bold text-forestDark">Doctor Portal Login</h2>
         <p class="text-[11px] font-bold uppercase tracking-[0.2em] text-inkSoft mt-1">Authorized Access Only</p>
       </div>
 
       <div class="card p-6 sm:p-8 shadow-xl bg-white">
         <div class="grid grid-cols-3 gap-1.5 bg-sand p-1.5 rounded-full mb-6 border-2 border-taupe">
-          <button type="button" id="lrole-doctor" onclick="selectLoginRole('doctor')" class="py-2 rounded-full text-xs font-extrabold bg-crimson text-white transition">Doctor</button>
-          <button type="button" id="lrole-admin" onclick="selectLoginRole('admin')" class="py-2 rounded-full text-xs font-bold text-ink hover:text-crimson transition">Admin</button>
-          <button type="button" id="lrole-reception" onclick="selectLoginRole('reception')" class="py-2 rounded-full text-xs font-bold text-ink hover:text-crimson transition">Reception</button>
+          <button type="button" id="lrole-doctor" onclick="selectLoginRole('doctor')" class="py-2 rounded-full text-xs font-extrabold bg-royal text-white transition">Doctor</button>
+          <button type="button" id="lrole-admin" onclick="selectLoginRole('admin')" class="py-2 rounded-full text-xs font-bold text-ink hover:text-royal transition">Admin</button>
+          <button type="button" id="lrole-reception" onclick="selectLoginRole('reception')" class="py-2 rounded-full text-xs font-bold text-ink hover:text-royal transition">Reception</button>
         </div>
 
         <form onsubmit="handleLogin(event)" class="space-y-5">
           <div>
             <label for="login-id" class="block text-[10px] font-extrabold uppercase tracking-[0.18em] text-inkSoft mb-1.5">User ID</label>
-            <input type="text" id="login-id" autocomplete="off" required placeholder="Enter User ID" class="w-full rounded-xl border-2 border-taupe bg-ivory px-4 py-3 text-sm font-bold text-ink focus:outline-none focus:border-crimson" />
+            <input type="text" id="login-id" autocomplete="off" required placeholder="Enter User ID" class="w-full rounded-xl border-2 border-taupe bg-ivory px-4 py-3 text-sm font-bold text-ink focus:outline-none focus:border-royal" />
           </div>
           <div>
             <label for="login-pass" class="block text-[10px] font-extrabold uppercase tracking-[0.18em] text-inkSoft mb-1.5">Password</label>
             <div class="relative">
-              <input type="password" id="login-pass" autocomplete="off" required placeholder="Enter Password" class="w-full rounded-xl border-2 border-taupe bg-ivory px-4 py-3 pr-11 text-sm font-bold text-ink focus:outline-none focus:border-crimson" />
-              <button type="button" onclick="togglePasswordVisibility()" aria-label="Toggle Password" class="absolute right-3 top-1/2 -translate-y-1/2 text-inkSoft hover:text-crimson">
+              <input type="password" id="login-pass" autocomplete="off" required placeholder="Enter Password" class="w-full rounded-xl border-2 border-taupe bg-ivory px-4 py-3 pr-11 text-sm font-bold text-ink focus:outline-none focus:border-royal" />
+              <button type="button" onclick="togglePasswordVisibility()" aria-label="Toggle Password" class="absolute right-3 top-1/2 -translate-y-1/2 text-inkSoft hover:text-royal">
                 <i id="login-eye-icon" class="fa-regular fa-eye"></i>
               </button>
             </div>
           </div>
-          <button type="submit" class="w-full py-3.5 rounded-full bg-forestDark hover:bg-crimson text-white text-xs font-extrabold uppercase tracking-[0.18em] transition shadow-md">
+          <button type="submit" class="w-full py-3.5 rounded-full bg-forestDark hover:bg-royal text-white text-xs font-extrabold uppercase tracking-[0.18em] transition shadow-md purple-glow">
             Sign In
           </button>
         </form>
@@ -484,20 +551,20 @@
   <!-- =================================================================== -->
   <section id="view-doctor" class="hidden flex-1 py-5 px-3 sm:px-6 bg-sand/50">
     <div class="max-w-6xl mx-auto space-y-4">
-      <div class="rounded-[18px] bg-forestDark text-white p-5 shadow-md flex flex-wrap items-center justify-between gap-4 border-l-8 border-crimson">
+      <div class="rounded-[18px] bg-gradient-to-r from-forestDark via-[#1E1336] to-forestDark text-white p-5 shadow-md flex flex-wrap items-center justify-between gap-4 border-l-8 border-royal">
         <div class="flex items-center gap-3.5">
-          <div id="doc-badge" class="w-12 h-12 rounded-full bg-crimson text-white font-editorial font-bold text-2xl flex items-center justify-center border-2 border-white">AK</div>
+          <div id="doc-badge" class="w-12 h-12 rounded-full bg-royal text-white font-editorial font-bold text-2xl flex items-center justify-center border-2 border-white">AK</div>
           <div>
             <h2 id="doc-name-heading" class="font-editorial text-2xl sm:text-3xl font-bold">Dr. Ahesan Ubed Khan</h2>
-            <p id="doc-qual-heading" class="text-xs font-bold text-red-300 uppercase tracking-widest mt-0.5">BHMS, PGDCC</p>
+            <p id="doc-qual-heading" class="text-xs font-bold text-purple-300 uppercase tracking-widest mt-0.5">BHMS, PGDCC</p>
           </div>
         </div>
-        <button type="button" onclick="logout()" class="px-5 py-2 rounded-full bg-crimson hover:bg-crimsonDark text-white text-xs font-extrabold uppercase tracking-wider">Logout</button>
+        <button type="button" onclick="logout()" class="px-5 py-2 rounded-full bg-royal hover:bg-royalDark text-white text-xs font-extrabold uppercase tracking-wider purple-glow">Logout</button>
       </div>
 
       <!-- Tabs -->
       <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-        <button type="button" onclick="switchDocTab('apts')" id="dtab-apts" class="doc-tab px-4 py-2.5 rounded-full text-xs font-extrabold bg-crimson text-white whitespace-nowrap">Today's Appointments</button>
+        <button type="button" onclick="switchDocTab('apts')" id="dtab-apts" class="doc-tab px-4 py-2.5 rounded-full text-xs font-extrabold bg-royal text-white whitespace-nowrap">Today's Appointments</button>
         <button type="button" onclick="switchDocTab('rx')" id="dtab-rx" class="doc-tab px-4 py-2.5 rounded-full text-xs font-bold bg-white border-2 border-taupe text-ink whitespace-nowrap">Digital Rx (Prescription)</button>
         <button type="button" onclick="switchDocTab('history')" id="dtab-history" class="doc-tab px-4 py-2.5 rounded-full text-xs font-bold bg-white border-2 border-taupe text-ink whitespace-nowrap">Patient History</button>
         <button type="button" onclick="switchDocTab('meds')" id="dtab-meds" class="doc-tab px-4 py-2.5 rounded-full text-xs font-bold bg-white border-2 border-taupe text-ink whitespace-nowrap">Medicine Master</button>
@@ -527,7 +594,10 @@
               <button type="button" onclick="saveRxRecord(true)" class="px-4 py-2 rounded-full bg-gold text-white text-xs font-extrabold hover:opacity-90 shadow-sm">
                 <i class="fa-solid fa-check-double mr-1"></i>Save Prescription
               </button>
-              <button type="button" onclick="printTwoUpA4()" class="px-5 py-2 rounded-full bg-crimson hover:bg-crimsonDark text-white text-xs font-extrabold shadow-sm">
+              <button type="button" onclick="openRxZoomViewerFromForm()" class="px-4 py-2 rounded-full bg-[#5B21B6] hover:bg-royal text-white text-xs font-extrabold shadow-sm purple-glow">
+                <i class="fa-solid fa-magnifying-glass-plus mr-1"></i>View &amp; Zoom Rx
+              </button>
+              <button type="button" onclick="printTwoUpA4()" class="px-5 py-2 rounded-full bg-royal hover:bg-royalDark text-white text-xs font-extrabold shadow-sm purple-glow">
                 <i class="fa-solid fa-print mr-1"></i>Print 2-Up A4 (Patient + Clinic Copy)
               </button>
               <button type="button" onclick="printSingleSlip()" class="px-4 py-2 rounded-full border-2 border-forest bg-white text-forestDark text-xs font-extrabold hover:bg-sand">
@@ -540,13 +610,13 @@
             <div class="grid sm:grid-cols-2 gap-4 pb-3 border-b-2 border-forestDark">
               <div>
                 <div id="rx-hdr-doc-name" class="font-editorial text-2xl font-bold text-forestDark">Dr. Ahesan Ubed Khan</div>
-                <div id="rx-hdr-doc-qual" class="font-extrabold text-crimson">BHMS, PGDCC</div>
+                <div id="rx-hdr-doc-qual" class="font-extrabold text-royal">BHMS, PGDCC</div>
                 <div id="rx-hdr-doc-reg" class="font-semibold text-inkSoft">Reg. No: To be verified</div>
               </div>
               <div class="sm:text-right font-semibold">
                 <div class="font-editorial text-2xl font-bold text-forestDark tracking-wider">YASHFEEN CLINIC</div>
                 <div>Opposite Deep Cycle Zone, Warud Road, Morshi, Maharashtra</div>
-                <div>Phone: <span class="text-crimson font-extrabold">9422583192</span> &bull; OPD: 11 AM–3 PM | 6 PM–9 PM</div>
+                <div>Phone: <span class="text-royal font-extrabold">9422583192</span> &bull; OPD: 11 AM–3 PM | 6 PM–9 PM</div>
               </div>
             </div>
 
@@ -577,8 +647,8 @@
 
             <div class="border-2 border-forest rounded-2xl overflow-visible">
               <div class="bg-forest text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 rounded-t-xl">
-                <span class="font-editorial font-bold text-lg">Rx — Medicines <span class="text-[11px] font-sans font-semibold text-red-200 ml-1">(Type 2 letters for dropdown)</span></span>
-                <button type="button" onclick="addRxRow()" class="px-3.5 py-1.5 rounded-full bg-crimson hover:bg-crimsonDark text-white text-[11px] font-extrabold">
+                <span class="font-editorial font-bold text-lg">Rx — Medicines <span class="text-[11px] font-sans font-semibold text-purple-200 ml-1">(Type 2 letters for dropdown)</span></span>
+                <button type="button" onclick="addRxRow()" class="px-3.5 py-1.5 rounded-full bg-royal hover:bg-royalDark text-white text-[11px] font-extrabold">
                   <i class="fa-solid fa-plus mr-1"></i>Add Row
                 </button>
               </div>
@@ -607,10 +677,11 @@
         </div>
 
         <!-- Sticky Bottom Action Bar (Mobile) -->
-        <div class="no-print sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-forestDark border-t-2 border-crimson px-3 py-2.5 shadow-2xl flex items-center gap-2">
-          <button type="button" onclick="saveRxDraft()" class="flex-1 py-2.5 rounded-full bg-white text-ink text-[11px] font-extrabold">Draft</button>
-          <button type="button" onclick="saveRxRecord(true)" class="flex-1 py-2.5 rounded-full bg-gold text-white text-[11px] font-extrabold">Save Rx</button>
-          <button type="button" onclick="printTwoUpA4()" class="flex-[1.3] py-2.5 rounded-full bg-crimson text-white text-[11px] font-extrabold">Print 2-Up</button>
+        <div class="no-print sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-forestDark border-t-2 border-royal px-2 py-2.5 shadow-2xl flex items-center gap-1.5">
+          <button type="button" onclick="saveRxDraft()" class="flex-1 py-2.5 rounded-full bg-white text-ink text-[10px] font-extrabold">Draft</button>
+          <button type="button" onclick="saveRxRecord(true)" class="flex-1 py-2.5 rounded-full bg-gold text-white text-[10px] font-extrabold">Save Rx</button>
+          <button type="button" onclick="openRxZoomViewerFromForm()" class="flex-[1.1] py-2.5 rounded-full bg-[#5B21B6] text-white text-[10px] font-extrabold"><i class="fa-solid fa-magnifying-glass-plus mr-0.5"></i>Zoom</button>
+          <button type="button" onclick="printTwoUpA4()" class="flex-[1.2] py-2.5 rounded-full bg-royal text-white text-[10px] font-extrabold">Print 2-Up</button>
         </div>
       </div>
 
@@ -631,7 +702,7 @@
               <h3 class="font-editorial text-2xl font-bold text-forestDark">Medicine Master</h3>
               <p class="text-xs font-semibold text-inkSoft">Add medicines here for 2-letter instant autocomplete in Rx.</p>
             </div>
-            <span id="med-count-badge" class="px-3.5 py-1 rounded-full bg-crimson text-white text-xs font-extrabold">0 Medicines</span>
+            <span id="med-count-badge" class="px-3.5 py-1 rounded-full bg-royal text-white text-xs font-extrabold">0 Medicines</span>
           </div>
           <form onsubmit="addMedicineToMaster(event)" class="grid sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-ivory p-4 rounded-2xl border-2 border-taupe text-xs mb-5">
             <div class="sm:col-span-2"><label class="block font-bold mb-1">Medicine Name *</label><input id="mm-name" type="text" required placeholder="e.g. TAB. PANTOCID 40" class="w-full rounded-xl border border-taupe bg-white px-3 py-2 font-bold" /></div>
@@ -639,12 +710,12 @@
             <div><label class="block font-bold mb-1">Default Timing</label><input id="mm-timing" type="text" value="1 - 0 - 1" class="w-full rounded-xl border border-taupe bg-white px-3 py-2 font-bold" /></div>
             <div><label class="block font-bold mb-1">Default Duration</label><input id="mm-duration" type="text" value="05 दिवस" class="w-full rounded-xl border border-taupe bg-white px-3 py-2 font-bold" /></div>
             <div class="sm:col-span-2 lg:col-span-4"><label class="block font-bold mb-1">Default Dose Instruction</label><input id="mm-dose" type="text" value="जेवणानंतर (After Food)" class="w-full rounded-xl border border-taupe bg-white px-3 py-2 font-bold" /></div>
-            <div class="flex items-end"><button type="submit" class="w-full py-2.5 rounded-full bg-crimson hover:bg-crimsonDark text-white font-extrabold">Save Medicine</button></div>
+            <div class="flex items-end"><button type="submit" class="w-full py-2.5 rounded-full bg-royal hover:bg-royalDark text-white font-extrabold">Save Medicine</button></div>
           </form>
           <div class="mb-3"><input id="mm-search" type="text" oninput="renderMedicineMaster()" placeholder="Filter saved medicines..." class="w-full sm:w-80 rounded-full border-2 border-taupe bg-ivory px-4 py-2 text-xs font-bold" /></div>
-          <div class="overflow-x-auto border-2 border-taupe rounded-2xl">
+          <div class="overflow-x-auto border-2 border-taupe rounded-2xl max-h-[520px] overflow-y-auto">
             <table class="w-full text-left text-xs">
-              <thead class="bg-sand border-b-2 border-taupe font-bold"><tr><th class="p-3">Medicine</th><th class="p-3">Generic</th><th class="p-3 text-center">Timing</th><th class="p-3">Dose</th><th class="p-3 text-center">Duration</th><th class="p-3 text-center">Action</th></tr></thead>
+              <thead class="bg-sand border-b-2 border-taupe font-bold sticky top-0"><tr><th class="p-3">Medicine</th><th class="p-3">Generic / Category</th><th class="p-3 text-center">Timing</th><th class="p-3">Dose</th><th class="p-3 text-center">Duration</th><th class="p-3 text-center">Action</th></tr></thead>
               <tbody id="mm-tbody" class="divide-y divide-taupe bg-white font-semibold"></tbody>
             </table>
           </div>
@@ -666,7 +737,7 @@
               <div><label class="block font-bold mb-1">Login ID *</label><input id="d2-id" type="text" required class="w-full rounded-xl border-2 border-taupe bg-ivory px-3.5 py-2.5 text-sm font-bold" /></div>
               <div><label class="block font-bold mb-1">Password *</label><input id="d2-pass" type="text" required class="w-full rounded-xl border-2 border-taupe bg-ivory px-3.5 py-2.5 text-sm font-bold" /></div>
             </div>
-            <button type="submit" class="px-6 py-2.5 rounded-full bg-crimson hover:bg-crimsonDark text-white font-extrabold">Save 2nd Doctor Account</button>
+            <button type="submit" class="px-6 py-2.5 rounded-full bg-royal hover:bg-royalDark text-white font-extrabold">Save 2nd Doctor Account</button>
           </form>
         </div>
       </div>
@@ -678,18 +749,18 @@
   <!-- =================================================================== -->
   <section id="view-admin" class="hidden flex-1 py-5 px-3 sm:px-6 bg-sand/50">
     <div class="max-w-6xl mx-auto space-y-4">
-      <div class="rounded-[18px] bg-forestDark text-white p-5 flex flex-wrap items-center justify-between gap-3 border-l-8 border-crimson">
+      <div class="rounded-[18px] bg-gradient-to-r from-forestDark via-[#1E1336] to-forestDark text-white p-5 flex flex-wrap items-center justify-between gap-3 border-l-8 border-royal">
         <div>
-          <div class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-red-300">Central Clinic Management</div>
+          <div class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-purple-300">Central Clinic Management</div>
           <h2 class="font-editorial text-3xl font-bold">Admin Dashboard</h2>
         </div>
-        <button type="button" onclick="logout()" class="px-5 py-2 rounded-full bg-crimson hover:bg-crimsonDark text-xs font-extrabold uppercase tracking-wider">Logout</button>
+        <button type="button" onclick="logout()" class="px-5 py-2 rounded-full bg-royal hover:bg-royalDark text-xs font-extrabold uppercase tracking-wider">Logout</button>
       </div>
 
       <div id="admin-kpis" class="grid grid-cols-2 md:grid-cols-4 gap-4"></div>
 
       <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-        <button type="button" onclick="switchAdminTab('apts')" id="atab-apts" class="admin-tab px-4 py-2 rounded-full text-xs font-extrabold bg-crimson text-white whitespace-nowrap">All Appointments</button>
+        <button type="button" onclick="switchAdminTab('apts')" id="atab-apts" class="admin-tab px-4 py-2 rounded-full text-xs font-extrabold bg-royal text-white whitespace-nowrap">All Appointments</button>
         <button type="button" onclick="switchAdminTab('billing')" id="atab-billing" class="admin-tab px-4 py-2 rounded-full text-xs font-bold bg-white border-2 border-taupe whitespace-nowrap">Billing &amp; Fees</button>
         <button type="button" onclick="switchAdminTab('expenses')" id="atab-expenses" class="admin-tab px-4 py-2 rounded-full text-xs font-bold bg-white border-2 border-taupe whitespace-nowrap">Expenses</button>
         <button type="button" onclick="switchAdminTab('inventory')" id="atab-inventory" class="admin-tab px-4 py-2 rounded-full text-xs font-bold bg-white border-2 border-taupe whitespace-nowrap">Inventory</button>
@@ -706,12 +777,12 @@
   <!-- =================================================================== -->
   <section id="view-reception" class="hidden flex-1 py-5 px-3 sm:px-6 bg-sand/50">
     <div class="max-w-5xl mx-auto space-y-4">
-      <div class="card p-5 bg-white flex flex-wrap items-center justify-between gap-3 border-l-8 border-crimson">
+      <div class="card p-5 bg-white flex flex-wrap items-center justify-between gap-3 border-l-8 border-royal">
         <div>
-          <div class="text-[10px] uppercase tracking-[0.2em] text-crimson font-extrabold">Front Desk (Clinical Notes Restricted)</div>
+          <div class="text-[10px] uppercase tracking-[0.2em] text-royal font-extrabold">Front Desk (Clinical Notes Restricted)</div>
           <h2 class="font-editorial text-3xl font-bold text-forestDark">Receptionist Dashboard</h2>
         </div>
-        <button type="button" onclick="logout()" class="px-5 py-2 rounded-full bg-crimson hover:bg-crimsonDark text-white text-xs font-extrabold uppercase tracking-wider">Logout</button>
+        <button type="button" onclick="logout()" class="px-5 py-2 rounded-full bg-royal hover:bg-royalDark text-white text-xs font-extrabold uppercase tracking-wider">Logout</button>
       </div>
 
       <div class="card p-5 bg-white">
@@ -725,7 +796,7 @@
           </select>
           <input id="rec-date" type="date" required class="rounded-xl border-2 border-taupe bg-ivory px-3 py-2.5 font-bold" />
           <select id="rec-slot" class="rounded-xl border-2 border-taupe bg-ivory px-3 py-2.5 font-bold"></select>
-          <button type="submit" class="rounded-full bg-crimson hover:bg-crimsonDark text-white font-extrabold py-2.5">Book Slot</button>
+          <button type="submit" class="rounded-full bg-royal hover:bg-royalDark text-white font-extrabold py-2.5">Book Slot</button>
         </form>
       </div>
 
@@ -746,6 +817,11 @@
     let selectedLoginRole = 'doctor';
     let currentSession = null;
     let lastBookedAppointment = null;
+
+    // Rx Zoom Viewer state
+    let rxZoomLevel = 100;
+    let rxZoomMode = 'single'; // 'single' | 'twoup'
+    let rxZoomRecord = null;   // null = live form data, or saved prescription object
 
     function loadJSON(key, fallback) {
       try {
@@ -801,6 +877,7 @@
     }
 
     const DEFAULT_MEDICINES = [
+      // Existing 20 Clinic Default Medicines
       { id: 'M1', name: 'TAB. PANTOCID 40', generic: 'Pantoprazole', timing: '1 - 0 - 0', dose: 'उपाशी पोटी', duration: '10 दिवस' },
       { id: 'M2', name: 'TAB. ASEC SP', generic: 'Aceclofenac + Paracetamol', timing: '0 - 1 - 1', dose: 'दुपारी व रात्री जेवणानंतर', duration: '05 दिवस' },
       { id: 'M3', name: 'CAP. EVION 400', generic: 'Vitamin E', timing: '1 - 0 - 0', dose: 'सकाळी नाश्त्यानंतर 1', duration: '10 दिवस' },
@@ -820,13 +897,171 @@
       { id: 'M17', name: 'SEPIA 200', generic: 'Homeopathic Dilution', timing: '1 - 0 - 0', dose: 'सकाळी उपाशी पोटी', duration: '15 दिवस' },
       { id: 'M18', name: 'SILICEA 6X', generic: 'Biochemic Tablet', timing: '1 - 1 - 1', dose: '4 गोळ्या कोमट पाण्यासोबत', duration: '15 दिवस' },
       { id: 'M19', name: 'BERBERIS AQUIFOLIUM Q', generic: 'Mother Tincture', timing: '1 - 0 - 1', dose: '10 थेंब पाण्यातून', duration: '30 दिवस' },
-      { id: 'M20', name: 'CALENDULA CREAM', generic: 'Topical Soothing Cream', timing: '1 - 0 - 1', dose: 'दिवसातून 2 वेळा लावा', duration: '10 दिवस' }
+      { id: 'M20', name: 'CALENDULA CREAM', generic: 'Topical Soothing Cream', timing: '1 - 0 - 1', dose: 'दिवसातून 2 वेळा लावा', duration: '10 दिवस' },
+
+      // Medicine.txt — CATEGORY 1: DERMATOLOGY
+      { id: 'MT1', name: 'Clotrimazole 1% Cream (Candid, Canesten, Clocip)', generic: 'Dermatology - Antifungal', timing: '1 - 0 - 1', dose: 'Apply twice daily.', duration: '14 दिवस' },
+      { id: 'MT2', name: 'Terbinafine 1% Cream (Lamisil, Sebifin, Terbicip)', generic: 'Dermatology - Antifungal', timing: '1 - 0 - 1', dose: 'Apply once or twice daily.', duration: '14 दिवस' },
+      { id: 'MT3', name: 'Ketoconazole 2% Cream (Nizral, Ketomac, KZ)', generic: 'Dermatology - Antifungal', timing: '1 - 0 - 1', dose: 'Apply once or twice daily.', duration: '14 दिवस' },
+      { id: 'MT4', name: 'Sertaconazole 2% Cream (Onabet, Sertacide)', generic: 'Dermatology - Antifungal', timing: '1 - 0 - 1', dose: 'Apply twice daily.', duration: '14 दिवस' },
+      { id: 'MT5', name: 'Luliconazole 1% Cream (Lulifin, Lulican)', generic: 'Dermatology - Antifungal', timing: '0 - 0 - 1', dose: 'Apply once daily.', duration: '14 दिवस' },
+      { id: 'MT6', name: 'Miconazole 2% Cream (Daktarin, Micogel)', generic: 'Dermatology - Antifungal', timing: '1 - 0 - 1', dose: 'Apply twice daily.', duration: '14 दिवस' },
+      { id: 'MT7', name: 'Amorolfine Cream (Loceryl)', generic: 'Dermatology - Antifungal', timing: '0 - 0 - 1', dose: 'Formulation-specific.', duration: '14 दिवस' },
+      { id: 'MT8', name: 'Clobetasol 0.05% Cream (Tenovate, Clonate)', generic: 'Dermatology - Topical Steroid', timing: '1 - 0 - 0', dose: 'Short course only, selected conditions.', duration: '07 दिवस' },
+      { id: 'MT9', name: 'Mometasone 0.1% Cream (Elocon, Momate)', generic: 'Dermatology - Topical Steroid', timing: '0 - 0 - 1', dose: 'Apply once daily when indicated.', duration: '07 दिवस' },
+      { id: 'MT10', name: 'Hydrocortisone 1% Cream (Hytone, Cortaid)', generic: 'Dermatology - Mild Steroid', timing: '1 - 0 - 1', dose: 'Apply thin layer once or twice daily.', duration: '07 दिवस' },
+      { id: 'MT11', name: 'Tacrolimus Ointment (Tacroz)', generic: 'Dermatology - Calcineurin Inhibitor', timing: '1 - 0 - 1', dose: '0.03% or 0.1%; twice daily when indicated.', duration: '14 दिवस' },
+      { id: 'MT12', name: 'Pimecrolimus 1% Cream (Elidel)', generic: 'Dermatology - Calcineurin Inhibitor', timing: '1 - 0 - 1', dose: 'Apply twice daily.', duration: '14 दिवस' },
+      { id: 'MT13', name: 'Calamine Lotion (Calosoft, Lacto Calamine)', generic: 'Dermatology - Soothing Lotion', timing: 'SOS', dose: 'Apply as required.', duration: 'As needed' },
+      { id: 'MT14', name: 'Benzoyl Peroxide 2.5% Gel (Persol AC, Brevoxyl)', generic: 'Dermatology - Acne Care', timing: '0 - 0 - 1', dose: 'Apply once daily initially.', duration: '30 दिवस' },
+      { id: 'MT15', name: 'Adapalene 0.1% Gel (Adaferin, Deriva-A)', generic: 'Dermatology - Retinoid (Acne)', timing: '0 - 0 - 1', dose: 'Apply at night.', duration: '30 दिवस' },
+      { id: 'MT16', name: 'Tretinoin 0.025% Cream (A-Ret, Retino-A)', generic: 'Dermatology - Retinoid', timing: '0 - 0 - 1', dose: 'Apply at night when indicated.', duration: '30 दिवस' },
+      { id: 'MT17', name: 'Azelaic Acid 20% Cream (Aziderm, Ezanic)', generic: 'Dermatology - Acne/Pigmentation', timing: '1 - 0 - 1', dose: 'Apply once or twice daily.', duration: '30 दिवस' },
+      { id: 'MT18', name: 'Clindamycin 1% Gel (Clindac-A)', generic: 'Dermatology - Topical Antibiotic', timing: '1 - 0 - 1', dose: 'Apply as directed; preferably with benzoyl peroxide.', duration: '14 दिवस' },
+      { id: 'MT19', name: 'Permethrin 5% Cream (Permite, Scaboma)', generic: 'Dermatology - Scabicide', timing: '0 - 0 - 1', dose: 'Scabies protocol; repeat after 7 days if indicated.', duration: '01 दिवस' },
+      { id: 'MT20', name: 'Ivermectin 1% Cream (Soolantra)', generic: 'Dermatology - Rosacea/Antiparasitic', timing: '0 - 0 - 1', dose: 'Indication-specific.', duration: '14 दिवस' },
+      { id: 'MT21', name: 'Mupirocin 2% Ointment (T-Bact, Mupimet)', generic: 'Dermatology - Topical Antibiotic', timing: '1 - 1 - 1', dose: 'Apply 2–3 times daily for localized infections.', duration: '07 दिवस' },
+      { id: 'MT22', name: 'Fusidic Acid 2% Cream (Fucidin, Fusiderm)', generic: 'Dermatology - Topical Antibiotic', timing: '1 - 0 - 1', dose: 'Short course when indicated.', duration: '07 दिवस' },
+      { id: 'MT23', name: 'Acyclovir 5% Cream (Zovirax, Acivir)', generic: 'Dermatology - Topical Antiviral', timing: '5x Daily', dose: 'Apply 5 times daily for selected herpes lesions.', duration: '05 दिवस' },
+      { id: 'MT24', name: 'Salicylic Acid Ointment (Salicylix)', generic: 'Dermatology - Keratolytic', timing: '0 - 0 - 1', dose: 'Concentration and site-specific.', duration: '14 दिवस' },
+      { id: 'MT25', name: 'Urea 10% Cream (Moisturex, Ureaderm)', generic: 'Dermatology - Emollient', timing: '1 - 0 - 1', dose: 'Apply once or twice daily.', duration: '30 दिवस' },
+      { id: 'MT26', name: 'Urea 20% Cream (Moisturex Soft)', generic: 'Dermatology - Emollient', timing: '1 - 0 - 1', dose: 'Apply to thick dry skin as indicated.', duration: '30 दिवस' },
+      { id: 'MT27', name: 'Ceramide Moisturizer (Atogla, Cetaphil, Venusia)', generic: 'Dermatology - Moisturizer', timing: '1 - 1 - 1', dose: 'Apply 2–3 times daily.', duration: '30 दिवस' },
+      { id: 'MT28', name: 'Minoxidil 5% Solution (Tugain, Mintop)', generic: 'Dermatology - Hair Care', timing: '1 - 0 - 1', dose: 'Scalp application per product instructions.', duration: '30 दिवस' },
+      { id: 'MT29', name: 'Ketoconazole 2% Shampoo (Nizral, Ketomac)', generic: 'Dermatology - Anti-dandruff', timing: '2x Weekly', dose: 'Twice weekly initially.', duration: '30 दिवस' },
+      { id: 'MT30', name: 'Selenium Sulphide Shampoo (Selsun, Selplus)', generic: 'Dermatology - Anti-dandruff', timing: '2x Weekly', dose: 'Product-specific application.', duration: '30 दिवस' },
+      { id: 'MT31', name: 'Hydroquinone 2% Cream (Eldoquin, Melalite)', generic: 'Dermatology - Pigmentation', timing: '0 - 0 - 1', dose: 'Selected pigmentation, supervised short course.', duration: '14 दिवस' },
+      { id: 'MT32', name: 'Kojic Acid Cream (Kojivit, Demelan)', generic: 'Dermatology - Pigmentation', timing: '0 - 0 - 1', dose: 'Product-specific.', duration: '30 दिवस' },
+      { id: 'MT33', name: 'Hydroquinone + Tretinoin + Mometasone (Skinlite, Melacare)', generic: 'Dermatology - Triple Combination', timing: '0 - 0 - 1', dose: 'Avoid routine use; specialist supervision only.', duration: '07 दिवस' },
+      { id: 'MT34', name: 'Terbinafine 250 mg Tablet (Sebifin, Terbicip)', generic: 'Dermatology - Oral Antifungal', timing: '0 - 0 - 1', dose: 'Indication-specific; liver assessment required.', duration: '14 दिवस' },
+      { id: 'MT35', name: 'Itraconazole 100 mg Capsule (Canditral, Itaspor)', generic: 'Dermatology - Oral Antifungal', timing: '1 - 0 - 1', dose: 'Diagnosis-specific; liver & interaction check.', duration: '14 दिवस' },
+      { id: 'MT36', name: 'Fluconazole 150 mg Tablet (Forcan, Zocon)', generic: 'Dermatology - Oral Antifungal', timing: 'Weekly', dose: 'Indication-specific.', duration: '04 दिवस' },
+      { id: 'MT37', name: 'Cetirizine 10 mg Tablet (Cetzine, Alerid)', generic: 'Dermatology - Antihistamine', timing: '0 - 0 - 1', dose: 'Once daily when indicated.', duration: '05 दिवस' },
+      { id: 'MT38', name: 'Levocetirizine 5 mg Tablet (Levocet, Xyzal)', generic: 'Dermatology - Antihistamine', timing: '0 - 0 - 1', dose: 'Once daily when indicated.', duration: '05 दिवस' },
+      { id: 'MT39', name: 'Fexofenadine 180 mg Tablet (Allegra, Fexova)', generic: 'Dermatology - Antihistamine', timing: '1 - 0 - 0', dose: 'Once daily when indicated.', duration: '05 दिवस' },
+      { id: 'MT40', name: 'Prednisolone Tablet (Omnacortil, Wysolone)', generic: 'Dermatology - Oral Steroid', timing: '1 - 0 - 0', dose: 'Diagnosis and severity-specific.', duration: '05 दिवस' },
+
+      // Medicine.txt — CATEGORY 2: GYNAECOLOGY
+      { id: 'MT41', name: 'Folic Acid 5 mg (Folvite, Fol 5)', generic: 'Gynaecology - Vitamin', timing: '1 - 0 - 0', dose: 'Indication-specific.', duration: '30 दिवस' },
+      { id: 'MT42', name: 'Iron + Folic Acid (Orofer-XT, Livogen, Autrin)', generic: 'Gynaecology - Haematinic', timing: '0 - 1 - 0', dose: 'According to Hb and iron status.', duration: '30 दिवस' },
+      { id: 'MT43', name: 'Ferrous Ascorbate (Orofer-XT, Feronia-XT)', generic: 'Gynaecology - Iron Supplement', timing: '0 - 1 - 0', dose: 'Elemental iron requirement-based.', duration: '30 दिवस' },
+      { id: 'MT44', name: 'Calcium + Vitamin D3 (Shelcal, Cipcal, Gemcal)', generic: 'Gynaecology - Supplement', timing: '0 - 1 - 0', dose: 'According to dietary requirement.', duration: '30 दिवस' },
+      { id: 'MT45', name: 'Vitamin D3 (Uprise-D3, D-Rise)', generic: 'Gynaecology - Vitamin', timing: 'Weekly', dose: 'Deficiency-specific.', duration: '30 दिवस' },
+      { id: 'MT46', name: 'Doxylamine + Pyridoxine (Doxinate, Diclegis)', generic: 'Gynaecology - Antiemetic', timing: '0 - 0 - 1', dose: 'Pregnancy nausea; product-specific titration.', duration: '10 दिवस' },
+      { id: 'MT47', name: 'Ondansetron 4 mg (Emeset, Ondem)', generic: 'Gynaecology - Antiemetic', timing: '1 - 0 - 1', dose: 'Indication-specific; pregnancy check.', duration: '03 दिवस' },
+      { id: 'MT48', name: 'Progesterone (Susten, Naturogest, Gestofit)', generic: 'Gynaecology - Hormone', timing: '0 - 0 - 1', dose: 'Indication and route-specific.', duration: '10 दिवस' },
+      { id: 'MT49', name: 'Dydrogesterone (Duphaston, Dydroboon)', generic: 'Gynaecology - Hormone', timing: '1 - 0 - 1', dose: 'Indication-specific.', duration: '10 दिवस' },
+      { id: 'MT50', name: 'Tranexamic Acid (Pause, Trapic)', generic: 'Gynaecology - Antifibrinolytic', timing: '1 - 1 - 1', dose: 'Indication-specific; assess thrombosis risk.', duration: '05 दिवस' },
+      { id: 'MT51', name: 'Mefenamic Acid (Meftal, Mefkind)', generic: 'Gynaecology - NSAID', timing: '1 - 0 - 1', dose: 'Menstrual pain regimen when appropriate.', duration: '03 दिवस' },
+      { id: 'MT52', name: 'Ethamsylate (Dicin, Sylate)', generic: 'Gynaecology - Haemostatic', timing: '1 - 1 - 1', dose: 'Indication-specific.', duration: '05 दिवस' },
+      { id: 'MT53', name: 'Clotrimazole Vaginal (Candid-V, Canesten)', generic: 'Gynaecology - Antifungal', timing: '0 - 0 - 1', dose: 'Vaginal formulation-specific course.', duration: '06 दिवस' },
+      { id: 'MT54', name: 'Metronidazole (Metrogyl, Flagyl)', generic: 'Gynaecology - Antibiotic', timing: '1 - 0 - 1', dose: 'Infection-specific regimen.', duration: '05 दिवस' },
+      { id: 'MT55', name: 'Fluconazole (Forcan, Zocon)', generic: 'Gynaecology - Antifungal', timing: 'Stat', dose: 'Indication-specific; avoid oral in pregnancy.', duration: '01 दिवस' },
+      { id: 'MT56', name: 'Clindamycin Vaginal Cream', generic: 'Gynaecology - Vaginal Antibiotic', timing: '0 - 0 - 1', dose: 'Product-specific course.', duration: '07 दिवस' },
+      { id: 'MT57', name: 'Miconazole Vaginal (Gyno-Daktarin)', generic: 'Gynaecology - Vaginal Antifungal', timing: '0 - 0 - 1', dose: 'Product-specific course.', duration: '07 दिवस' },
+      { id: 'MT58', name: 'Nitrofurantoin (Niftran, Nitrofur)', generic: 'Gynaecology - UTI Antibiotic', timing: '1 - 0 - 1', dose: '100 mg BD for uncomplicated UTI; check pregnancy.', duration: '05 दिवस' },
+      { id: 'MT59', name: 'Amoxicillin (Mox, Novamox)', generic: 'Gynaecology - Antibiotic', timing: '1 - 1 - 1', dose: 'Infection-specific.', duration: '05 दिवस' },
+      { id: 'MT60', name: 'Cephalexin (Sporidex, Phexin)', generic: 'Gynaecology - Antibiotic', timing: '1 - 0 - 1', dose: 'Infection-specific.', duration: '05 दिवस' },
+      { id: 'MT61', name: 'Levothyroxine (Thyronorm, Eltroxin)', generic: 'Gynaecology - Thyroid', timing: '1 - 0 - 0', dose: 'TSH-guided, empty stomach morning.', duration: '30 दिवस' },
+      { id: 'MT62', name: 'Metformin (Glycomet, Cetapin)', generic: 'Gynaecology - Insulin Sensitizer', timing: '1 - 0 - 1', dose: 'Individualized.', duration: '30 दिवस' },
+      { id: 'MT63', name: 'Letrozole (Femara, Letoval)', generic: 'Gynaecology - Fertility', timing: '1 - 0 - 0', dose: 'Fertility specialist protocol only.', duration: '05 दिवस' },
+      { id: 'MT64', name: 'Clomiphene Citrate (Fertyl, Clomid)', generic: 'Gynaecology - Fertility', timing: '1 - 0 - 0', dose: 'Fertility specialist protocol only.', duration: '05 दिवस' },
+      { id: 'MT65', name: 'Medroxyprogesterone (Deviry, Meprate)', generic: 'Gynaecology - Progestin', timing: '1 - 0 - 1', dose: 'Indication-specific.', duration: '05 दिवस' },
+      { id: 'MT66', name: 'Combined Oral Contraceptive (Mala-N, Ovral-L)', generic: 'Gynaecology - Contraceptive', timing: '0 - 0 - 1', dose: 'Cycle pack regimen; screen contraindications.', duration: '21 दिवस' },
+      { id: 'MT67', name: 'Levonorgestrel Emergency Contraception (i-Pill, Unwanted-72)', generic: 'Gynaecology - Emergency', timing: 'Stat', dose: '1.5 mg single dose within 72 hours.', duration: '01 दिवस' },
+      { id: 'MT68', name: 'Estradiol (Progynova, Estrofem)', generic: 'Gynaecology - Hormone', timing: '1 - 0 - 0', dose: 'Specialist and indication-specific.', duration: '21 दिवस' },
+      { id: 'MT69', name: 'Clotrimazole 1% External Cream (Candid, Canesten)', generic: 'Gynaecology - Topical Antifungal', timing: '1 - 0 - 1', dose: 'External application when indicated.', duration: '07 दिवस' },
+      { id: 'MT70', name: 'Lactobacillus Probiotic (Darolac, Econorm)', generic: 'Gynaecology - Probiotic', timing: '1 - 0 - 1', dose: 'Product-specific; adjunct only.', duration: '05 दिवस' },
+
+      // Medicine.txt — CATEGORY 3: GENERAL GP
+      { id: 'MT71', name: 'Paracetamol 500 mg (Crocin, Dolo, Calpol)', generic: 'General GP - Antipyretic', timing: '1 - 1 - 1', dose: '500–650 mg every 6–8 hours if required.', duration: '03 दिवस' },
+      { id: 'MT72', name: 'Ibuprofen 400 mg (Brufen, Ibugesic)', generic: 'General GP - NSAID', timing: '1 - 0 - 1', dose: '200–400 mg every 6–8 hours with food.', duration: '03 दिवस' },
+      { id: 'MT73', name: 'Pantoprazole 40 mg (Pantocid, Pan, Pantin)', generic: 'General GP - PPI', timing: '1 - 0 - 0', dose: 'Once daily before breakfast.', duration: '10 दिवस' },
+      { id: 'MT74', name: 'Omeprazole 20 mg (Omez, Ocid)', generic: 'General GP - PPI', timing: '1 - 0 - 0', dose: 'Once daily.', duration: '10 दिवस' },
+      { id: 'MT75', name: 'ORS (Electral, Pedialyte)', generic: 'General GP - Rehydration', timing: 'SOS', dose: 'Small frequent amounts per fluid loss.', duration: '03 दिवस' },
+      { id: 'MT76', name: 'Montelukast 10 mg (Montair, Montek)', generic: 'General GP - Allergy/Asthma', timing: '0 - 0 - 1', dose: 'Once daily when indicated.', duration: '10 दिवस' },
+      { id: 'MT77', name: 'Amoxicillin 500 mg (Mox, Novamox)', generic: 'General GP - Antibiotic', timing: '1 - 1 - 1', dose: 'Infection-specific.', duration: '05 दिवस' },
+      { id: 'MT78', name: 'Amoxicillin + Clavulanate 625 mg (Augmentin, Clavam)', generic: 'General GP - Antibiotic', timing: '1 - 0 - 1', dose: 'Formulation and infection-specific.', duration: '05 दिवस' },
+      { id: 'MT79', name: 'Cefixime 200 mg (Taxim-O, Zifi)', generic: 'General GP - Antibiotic', timing: '1 - 0 - 1', dose: 'Infection-specific.', duration: '05 दिवस' },
+      { id: 'MT80', name: 'Azithromycin 500 mg (Azee, Azithral)', generic: 'General GP - Antibiotic', timing: '1 - 0 - 0', dose: 'Infection-specific.', duration: '03 दिवस' },
+      { id: 'MT81', name: 'Albendazole 400 mg (Zentel, Bendex)', generic: 'General GP - Anthelmintic', timing: 'Stat', dose: 'Indication-specific.', duration: '01 दिवस' },
+      { id: 'MT82', name: 'Metformin 500 mg (Glycomet, Cetapin)', generic: 'General GP - Diabetes', timing: '1 - 0 - 1', dose: 'Individualized.', duration: '30 दिवस' },
+      { id: 'MT83', name: 'Amlodipine 5 mg (Amlong, Stamlo)', generic: 'General GP - Antihypertensive', timing: '1 - 0 - 0', dose: 'Once daily.', duration: '30 दिवस' },
+      { id: 'MT84', name: 'Telmisartan 40 mg (Telma, Telsar)', generic: 'General GP - Antihypertensive', timing: '1 - 0 - 0', dose: 'Once daily; avoid in pregnancy.', duration: '30 दिवस' },
+      { id: 'MT85', name: 'Atorvastatin 10 mg (Atorva, Storvas)', generic: 'General GP - Statin', timing: '0 - 0 - 1', dose: 'Once daily when indicated.', duration: '30 दिवस' },
+      { id: 'MT86', name: 'Levothyroxine 25 mcg (Thyronorm, Eltroxin)', generic: 'General GP - Thyroid', timing: '1 - 0 - 0', dose: 'TSH-guided.', duration: '30 दिवस' },
+      { id: 'MT87', name: 'Vitamin B Complex (Becosules, Neurobion Forte)', generic: 'General GP - Vitamin', timing: '1 - 0 - 0', dose: 'Product-specific.', duration: '15 दिवस' },
+      { id: 'MT88', name: 'Vitamin C 500 mg (Limcee, Celin)', generic: 'General GP - Vitamin', timing: '1 - 0 - 0', dose: 'When indicated.', duration: '15 दिवस' },
+      { id: 'MT89', name: 'Lactulose Syrup (Duphalac, Looz)', generic: 'General GP - Laxative', timing: '0 - 0 - 1', dose: '15–30 mL/day in adults, titrate.', duration: '10 दिवस' },
+      { id: 'MT90', name: 'Polyethylene Glycol (Pegclear, Peglec)', generic: 'General GP - Laxative', timing: '0 - 0 - 1', dose: '17 g/day in adults, formulation-specific.', duration: '07 दिवस' },
+      { id: 'MT91', name: 'Diclofenac (Voveran, Dynapar)', generic: 'General GP - NSAID', timing: '1 - 0 - 1', dose: 'Avoid routine use; assess renal/GI/CV risks.', duration: '03 दिवस' },
+      { id: 'MT92', name: 'Salbutamol Inhaler (Asthalin, Ventolin)', generic: 'General GP - Bronchodilator', timing: 'SOS', dose: 'Inhaled, asthma action-plan specific.', duration: 'As needed' },
+      { id: 'MT93', name: 'Budesonide Inhaler (Budecort, Budamate)', generic: 'General GP - ICS Inhaler', timing: '1 - 0 - 1', dose: 'Maintenance regimen per severity.', duration: '30 दिवस' },
+      { id: 'MT94', name: 'Ambroxol (Mucosolvan, Ambrodil)', generic: 'General GP - Mucolytic', timing: '1 - 1 - 1', dose: '30 mg 2–3 times daily in adults.', duration: '05 दिवस' },
+
+      // Medicine.txt — FIXED DOSE COMBINATIONS & SPECIALTY COMBINATIONS
+      { id: 'MT95', name: 'Aceclofenac + Paracetamol (Zerodol-P, Hifenac-P)', generic: 'FDC - Analgesic', timing: '1 - 0 - 1', dose: 'After food; avoid duplicate NSAIDs.', duration: '05 दिवस' },
+      { id: 'MT96', name: 'Aceclofenac + Paracetamol + Serratiopeptidase (Zerodol-SP, Hifenac-SP)', generic: 'FDC - Analgesic', timing: '1 - 0 - 1', dose: 'After food; short term.', duration: '05 दिवस' },
+      { id: 'MT97', name: 'Pantoprazole + Domperidone (Pantocid-D, Pan-D)', generic: 'FDC - Gastric/PPI', timing: '1 - 0 - 0', dose: 'Before breakfast; assess cardiac risks.', duration: '10 दिवस' },
+      { id: 'MT98', name: 'Rabeprazole + Domperidone (Razo-D, Rabicip-D)', generic: 'FDC - Gastric/PPI', timing: '1 - 0 - 0', dose: 'Before breakfast; cardiac risk check.', duration: '10 दिवस' },
+      { id: 'MT99', name: 'Dicyclomine + Paracetamol (Cyclopam)', generic: 'FDC - Antispasmodic', timing: '1 - 0 - 1', dose: 'Spasmodic abdominal pain.', duration: '03 दिवस' },
+      { id: 'MT100', name: 'Mefenamic Acid + Dicyclomine (Meftal-Spas)', generic: 'FDC - Antispasmodic', timing: '1 - 0 - 1', dose: 'Menstrual/spasmodic pain.', duration: '03 दिवस' },
+      { id: 'MT101', name: 'Paracetamol + Phenylephrine + Chlorpheniramine (Sinarest, Wikoryl)', generic: 'FDC - Cold/Flu', timing: '1 - 0 - 1', dose: 'Avoid routine use in young children; check BP.', duration: '03 दिवस' },
+      { id: 'MT102', name: 'Montelukast + Levocetirizine (Montair-LC, Montek-LC)', generic: 'FDC - Allergic Rhinitis', timing: '0 - 0 - 1', dose: 'One tablet daily when indicated.', duration: '10 दिवस' },
+      { id: 'MT103', name: 'Aceclofenac + Thiocolchicoside (Hifenac-T)', generic: 'FDC - Muscle Relaxant', timing: '1 - 0 - 1', dose: 'Short-term only; check restrictions.', duration: '05 दिवस' },
+      { id: 'MT104', name: 'Trypsin + Chymotrypsin (Chymoral Forte)', generic: 'FDC - Enzyme', timing: '1 - 1 - 1', dose: 'Before meals as directed.', duration: '05 दिवस' },
+      { id: 'MT105', name: 'Clotrimazole + Beclomethasone (Quadriderm-type)', generic: 'FDC - Dermatology', timing: '1 - 0 - 1', dose: 'Selected cases; avoid routine steroid combos.', duration: '07 दिवस' },
+      { id: 'MT106', name: 'Clotrimazole + Betamethasone (Candid-B)', generic: 'FDC - Dermatology', timing: '1 - 0 - 1', dose: 'Short supervised course only.', duration: '07 दिवस' },
+      { id: 'MT107', name: 'Mometasone + Fusidic Acid (Fucibet-type)', generic: 'FDC - Dermatology', timing: '1 - 0 - 1', dose: 'Short supervised course only.', duration: '07 दिवस' },
+      { id: 'MT108', name: 'Adapalene + Clindamycin (Deriva-CMS)', generic: 'FDC - Acne', timing: '0 - 0 - 1', dose: 'Once daily at night; limited course.', duration: '30 दिवस' },
+      { id: 'MT109', name: 'Clindamycin + Nicotinamide (Clindac-N)', generic: 'FDC - Acne', timing: '1 - 0 - 1', dose: 'Product-specific topical use.', duration: '30 दिवस' },
+      { id: 'MT110', name: 'Ketoconazole + Zinc Pyrithione Shampoo (KZ Plus, Ketomac Plus)', generic: 'FDC - Scalp/Dandruff', timing: '2x Weekly', dose: 'According to product instructions.', duration: '30 दिवस' },
+      { id: 'MT111', name: 'Myo-Inositol + D-Chiro Inositol + Folic Acid (Inofolic)', generic: 'FDC - PCOS Adjunct', timing: '1 - 0 - 0', dose: 'Product-specific.', duration: '30 दिवस' },
+      { id: 'MT112', name: 'Adapalene 0.3% + Benzoyl Peroxide 2.5% Gel (Epiduo Forte)', generic: 'FDC - Acne', timing: '0 - 0 - 1', dose: 'Once daily at night as tolerated.', duration: '30 दिवस' },
+      { id: 'MT113', name: 'Coal Tar + Salicylic Acid Shampoo (Salytar)', generic: 'FDC - Scalp Care', timing: '2x Weekly', dose: 'Product-specific.', duration: '30 दिवस' },
+      { id: 'MT114', name: 'Urea + Lactic Acid + Propylene Glycol Cream (Moisturex)', generic: 'FDC - Dry Skin', timing: '1 - 0 - 1', dose: 'Once or twice daily.', duration: '30 दिवस' },
+      { id: 'MT115', name: 'Esomeprazole + Domperidone SR (Nexpro RD, Esoz-D)', generic: 'FDC - Gastric/Reflux', timing: '1 - 0 - 0', dose: 'Assess QT and cardiac risks.', duration: '10 दिवस' },
+      { id: 'MT116', name: 'Pantoprazole + Levosulpiride SR (Pantocid-LE, Pan-LE)', generic: 'FDC - Gastric/Dyspepsia', timing: '1 - 0 - 0', dose: 'Neurological & cardiac precautions.', duration: '10 दिवस' },
+      { id: 'MT117', name: 'Pancreatin + Fungal Diastase (Unienzyme, Aristozyme)', generic: 'FDC - Digestive Enzyme', timing: '1 - 0 - 1', dose: 'Product-specific after meals.', duration: '10 दिवस' },
+      { id: 'MT118', name: 'Sodium Alginate + Sodium Bicarbonate + Calcium Carbonate (Gaviscon)', generic: 'FDC - Reflux/Antacid', timing: 'SOS', dose: 'According to formulation label.', duration: 'As needed' },
+      { id: 'MT119', name: 'Calcium + Magnesium + Zinc (Supradyn)', generic: 'FDC - Supplement', timing: '1 - 0 - 0', dose: 'Product-specific.', duration: '30 दिवस' },
+      { id: 'MT120', name: 'Tramadol 37.5 mg + Paracetamol 325 mg (Ultracet)', generic: 'FDC - Pain (Rx Only)', timing: 'SOS', dose: 'Individualized; caution dependence/sedation.', duration: '03 दिवस' },
+      { id: 'MT121', name: 'Telmisartan + Amlodipine (Telma-AM, Telsar-AM)', generic: 'FDC - Hypertension', timing: '1 - 0 - 0', dose: 'Once daily; avoid in pregnancy.', duration: '30 दिवस' },
+      { id: 'MT122', name: 'Telmisartan + Hydrochlorothiazide (Telma-H, Telsar-H)', generic: 'FDC - Hypertension', timing: '1 - 0 - 0', dose: 'Monitor electrolytes & renal function.', duration: '30 दिवस' },
+      { id: 'MT123', name: 'Olmesartan + Amlodipine (Olmezest-AM, Olmy-AM)', generic: 'FDC - Hypertension', timing: '1 - 0 - 0', dose: 'Strength-specific.', duration: '30 दिवस' },
+      { id: 'MT124', name: 'Losartan + Hydrochlorothiazide (Losar-H, Repace-H)', generic: 'FDC - Hypertension', timing: '1 - 0 - 0', dose: 'Strength-specific.', duration: '30 दिवस' },
+      { id: 'MT125', name: 'Amlodipine + Atenolol (Amlopres-AT)', generic: 'FDC - Hypertension', timing: '1 - 0 - 0', dose: 'Check pulse and contraindications.', duration: '30 दिवस' },
+      { id: 'MT126', name: 'Aspirin + Clopidogrel (Clopilet-A, Deplatt-A)', generic: 'FDC - Antiplatelet', timing: '0 - 1 - 0', dose: '75+75 mg OD when indicated; bleeding risk.', duration: '30 दिवस' },
+      { id: 'MT127', name: 'Metformin + Glimepiride (Glycomet GP, Amaryl M, Gemer)', generic: 'FDC - Type 2 Diabetes', timing: '1 - 0 - 0', dose: 'Individualized with meal; hypo risk.', duration: '30 दिवस' },
+      { id: 'MT128', name: 'Metformin + Sitagliptin (Janumet, Istamet)', generic: 'FDC - Type 2 Diabetes', timing: '1 - 0 - 1', dose: 'Strength and renal function-specific.', duration: '30 दिवस' },
+      { id: 'MT129', name: 'Metformin + Vildagliptin (Galvus Met, Jalra-M)', generic: 'FDC - Type 2 Diabetes', timing: '1 - 0 - 1', dose: 'Strength and renal function-specific.', duration: '30 दिवस' },
+      { id: 'MT130', name: 'Dapagliflozin + Metformin (Xigduo, Daparyl-M)', generic: 'FDC - Type 2 Diabetes', timing: '1 - 0 - 0', dose: 'Strength and renal function-specific.', duration: '30 दिवस' },
+      { id: 'MT131', name: 'Empagliflozin + Metformin (Synjardy)', generic: 'FDC - Type 2 Diabetes', timing: '1 - 0 - 0', dose: 'Strength and renal function-specific.', duration: '30 दिवस' },
+      { id: 'MT132', name: 'Calcipotriol 0.005% + Betamethasone Dipropionate 0.05% Ointment (Daivobet, Dovobet)', generic: 'FDC - Psoriasis', timing: '0 - 0 - 1', dose: 'Once daily per prescribed course.', duration: '14 दिवस' },
+      { id: 'MT133', name: 'Betamethasone Dipropionate + Salicylic Acid 3% Ointment (Diprosalic)', generic: 'FDC - Scaly Plaques', timing: '1 - 0 - 1', dose: 'Short supervised course only.', duration: '07 दिवस' },
+      { id: 'MT134', name: 'Tranexamic Acid 500 mg + Mefenamic Acid 250 mg (BTStop-MF)', generic: 'FDC - Gynaecology', timing: '1 - 1 - 1', dose: 'Specialist-directed; assess thrombosis/renal risk.', duration: '03 दिवस' },
+      { id: 'MT135', name: 'Drotaverine 80 mg + Mefenamic Acid 250 mg (Drotin-M, Drotanex-M)', generic: 'FDC - Menstrual Cramps', timing: '1 - 0 - 1', dose: 'Product-specific short course.', duration: '03 दिवस' },
+      { id: 'MT136', name: 'Ibuprofen 400 mg + Paracetamol 325 mg (Combiflam)', generic: 'FDC - Pain & Fever', timing: '1 - 0 - 1', dose: 'Short-term only after food.', duration: '03 दिवस' },
+      { id: 'MT137', name: 'Aluminium Hydroxide + Magnesium Hydroxide + Simethicone (Digene, Gelusil)', generic: 'FDC - Antacid', timing: 'SOS', dose: 'According to formulation label.', duration: 'As needed' },
+      { id: 'MT138', name: 'Levosalbutamol + Ambroxol + Guaifenesin Syrup (Ascoril-LS, Ambrodil-LS)', generic: 'FDC - Cough Syrup', timing: '1 - 1 - 1', dose: 'Age-specific; avoid routine in young children.', duration: '05 दिवस' },
+      { id: 'MT139', name: 'Budesonide + Formoterol Inhaler (Foracort, Symbicort)', generic: 'FDC - Asthma Inhaler', timing: '1 - 0 - 1', dose: 'Action-plan specific.', duration: '30 दिवस' },
+      { id: 'MT140', name: 'Fluticasone + Salmeterol Inhaler (Seroflo, Advair)', generic: 'FDC - Asthma Inhaler', timing: '1 - 0 - 1', dose: 'Strength and severity-specific.', duration: '30 दिवस' }
     ];
+
     function getMedicines() {
-      const saved = loadJSON('yf_medicines', null);
-      if (saved && Array.isArray(saved) && saved.length) return saved;
-      saveJSON('yf_medicines', DEFAULT_MEDICINES);
-      return DEFAULT_MEDICINES;
+      const savedV2 = loadJSON('yf_medicines_v2', null);
+      if (savedV2 && Array.isArray(savedV2) && savedV2.length >= DEFAULT_MEDICINES.length) {
+        return savedV2;
+      }
+      // Migrate any custom user-added medicines from v1 if present
+      const savedV1 = loadJSON('yf_medicines', []);
+      const existingNames = new Set(DEFAULT_MEDICINES.map(function(m) { return (m.name || '').toLowerCase(); }));
+      const customV1 = Array.isArray(savedV1) ? savedV1.filter(function(m) {
+        return m && m.name && !existingNames.has(m.name.toLowerCase());
+      }) : [];
+      const merged = customV1.concat(DEFAULT_MEDICINES);
+      saveJSON('yf_medicines_v2', merged);
+      return merged;
     }
 
     function escapeAttr(str) {
@@ -836,7 +1071,7 @@
     function showToast(msg, isError) {
       const box = document.getElementById('toast-container');
       const el = document.createElement('div');
-      el.className = 'px-4 py-3 rounded-xl text-xs font-extrabold shadow-xl text-white pointer-events-auto border-l-4 ' + (isError ? 'bg-crimson border-white' : 'bg-forestDark border-crimson');
+      el.className = 'px-4 py-3 rounded-xl text-xs font-extrabold shadow-xl text-white pointer-events-auto border-l-4 ' + (isError ? 'bg-royal border-white' : 'bg-forestDark border-royal');
       el.textContent = msg;
       box.appendChild(el);
       setTimeout(function() { el.remove(); }, 3200);
@@ -845,7 +1080,7 @@
     function openModal(title, html, footerHtml) {
       document.getElementById('modal-title').textContent = title;
       document.getElementById('modal-body').innerHTML = html;
-      document.getElementById('modal-footer').innerHTML = footerHtml || '<button type="button" onclick="closeModal()" class="px-5 py-2 rounded-full bg-crimson text-white text-xs font-extrabold">Close</button>';
+      document.getElementById('modal-footer').innerHTML = footerHtml || '<button type="button" onclick="closeModal()" class="px-5 py-2 rounded-full bg-royal text-white text-xs font-extrabold">Close</button>';
       const m = document.getElementById('app-modal');
       m.classList.remove('hidden'); m.classList.add('flex');
     }
@@ -908,17 +1143,17 @@
         if (booked) {
           return '<button type="button" disabled class="py-2 rounded-full text-[11px] font-bold bg-sand text-ink/35 line-through cursor-not-allowed">' + slot + '</button>';
         }
-        return '<button type="button" onclick="selectBookingSlot(this, \'' + slot + '\')" class="b-slot-btn py-2 rounded-full text-[11px] font-bold bg-ivory border-2 border-taupe text-forestDark hover:border-crimson transition">' + slot + '</button>';
+        return '<button type="button" onclick="selectBookingSlot(this, \'' + slot + '\')" class="b-slot-btn py-2 rounded-full text-[11px] font-bold bg-ivory border-2 border-taupe text-forestDark hover:border-royal transition">' + slot + '</button>';
       }).join('');
     }
 
     function selectBookingSlot(btn, slot) {
       document.querySelectorAll('.b-slot-btn').forEach(function(b) {
-        b.classList.remove('bg-crimson', 'text-white', 'border-crimson');
+        b.classList.remove('bg-royal', 'text-white', 'border-royal');
         b.classList.add('bg-ivory', 'text-forestDark', 'border-taupe');
       });
       btn.classList.remove('bg-ivory', 'text-forestDark', 'border-taupe');
-      btn.classList.add('bg-crimson', 'text-white', 'border-crimson');
+      btn.classList.add('bg-royal', 'text-white', 'border-royal');
       document.getElementById('book-slot-display').value = slot;
     }
 
@@ -980,9 +1215,9 @@
       ['doctor', 'admin', 'reception'].forEach(function(r) {
         const btn = document.getElementById('lrole-' + r);
         if (r === role) {
-          btn.className = 'py-2 rounded-full text-xs font-extrabold bg-crimson text-white transition';
+          btn.className = 'py-2 rounded-full text-xs font-extrabold bg-royal text-white transition';
         } else {
-          btn.className = 'py-2 rounded-full text-xs font-bold text-ink hover:text-crimson transition';
+          btn.className = 'py-2 rounded-full text-xs font-bold text-ink hover:text-royal transition';
         }
       });
     }
@@ -1073,7 +1308,7 @@
         b.className = 'doc-tab px-4 py-2.5 rounded-full text-xs font-bold bg-white border-2 border-taupe text-ink whitespace-nowrap';
       });
       document.getElementById('dpane-' + tab).classList.remove('hidden');
-      document.getElementById('dtab-' + tab).className = 'doc-tab px-4 py-2.5 rounded-full text-xs font-extrabold bg-crimson text-white whitespace-nowrap';
+      document.getElementById('dtab-' + tab).className = 'doc-tab px-4 py-2.5 rounded-full text-xs font-extrabold bg-royal text-white whitespace-nowrap';
       if (tab === 'apts') renderDocAppointments();
       if (tab === 'history') renderDocHistory();
       if (tab === 'meds') renderMedicineMaster();
@@ -1089,14 +1324,14 @@
       pane.innerHTML = apts.map(function(a) {
         return '<div class="card p-4 bg-white flex flex-wrap items-center justify-between gap-3 text-xs">' +
           '<div>' +
-            '<div class="font-extrabold text-forestDark text-sm">' + escapeAttr(a.name) + ' <span class="font-mono text-crimson">(' + a.id + ')</span></div>' +
-            '<div class="text-inkSoft font-semibold mt-0.5">' + escapeAttr(a.category) + ' &bull; ' + a.date + ' &bull; ' + a.slot + ' &bull; <strong class="text-crimson">' + a.status + '</strong></div>' +
+            '<div class="font-extrabold text-forestDark text-sm">' + escapeAttr(a.name) + ' <span class="font-mono text-royal">(' + a.id + ')</span></div>' +
+            '<div class="text-inkSoft font-semibold mt-0.5">' + escapeAttr(a.category) + ' &bull; ' + a.date + ' &bull; ' + a.slot + ' &bull; <strong class="text-royal">' + a.status + '</strong></div>' +
           '</div>' +
           '<div class="flex flex-wrap gap-1.5">' +
             '<button type="button" onclick="updateAptStatus(\'' + a.id + '\', \'Checked-In\')" class="px-3 py-1.5 rounded-full bg-sand text-ink font-bold hover:bg-taupe">Check-In</button>' +
-            '<button type="button" onclick="startRxForAppointment(\'' + a.id + '\')" class="px-3 py-1.5 rounded-full bg-crimson text-white font-extrabold hover:bg-crimsonDark">Start Rx</button>' +
+            '<button type="button" onclick="startRxForAppointment(\'' + a.id + '\')" class="px-3 py-1.5 rounded-full bg-royal text-white font-extrabold hover:bg-royalDark">Start Rx</button>' +
             '<button type="button" onclick="updateAptStatus(\'' + a.id + '\', \'Completed\')" class="px-3 py-1.5 rounded-full bg-emerald-700 text-white font-bold hover:bg-emerald-800">Complete</button>' +
-            '<button type="button" onclick="updateAptStatus(\'' + a.id + '\', \'Cancelled\')" class="px-3 py-1.5 rounded-full bg-red-100 text-crimson font-bold hover:bg-red-200">Cancel</button>' +
+            '<button type="button" onclick="updateAptStatus(\'' + a.id + '\', \'Cancelled\')" class="px-3 py-1.5 rounded-full bg-purple-100 text-royal font-bold hover:bg-purple-200">Cancel</button>' +
           '</div>' +
         '</div>';
       }).join('');
@@ -1132,7 +1367,7 @@
         '<td class="p-2"><input type="text" value="' + escapeAttr(time || '1 - 0 - 1') + '" class="rx-med-time w-full rounded-lg border border-taupe px-2 py-1.5 text-center text-xs font-bold" /></td>' +
         '<td class="p-2"><input type="text" value="' + escapeAttr(dose || 'जेवणानंतर') + '" class="rx-med-dose w-full rounded-lg border border-taupe px-2 py-1.5 text-xs font-bold" /></td>' +
         '<td class="p-2"><input type="text" value="' + escapeAttr(dur || '05 दिवस') + '" class="rx-med-dur w-full rounded-lg border border-taupe px-2 py-1.5 text-center text-xs font-bold" /></td>' +
-        '<td class="p-2 text-center"><button type="button" onclick="this.closest(\'tr\').remove()" class="text-crimson hover:text-crimsonDark"><i class="fa-solid fa-trash-can"></i></button></td>';
+        '<td class="p-2 text-center"><button type="button" onclick="this.closest(\'tr\').remove()" class="text-royal hover:text-royalDark"><i class="fa-solid fa-trash-can"></i></button></td>';
       document.getElementById('rx-meds-tbody').appendChild(tr);
     }
 
@@ -1159,7 +1394,7 @@
           'data-timing="' + escapeAttr(m.timing) + '" ' +
           'data-dose="' + escapeAttr(m.dose) + '" ' +
           'data-dur="' + escapeAttr(m.duration) + '" ' +
-          'class="w-full text-left px-3 py-2 hover:bg-goldSoft border-b border-taupe last:border-b-0">' +
+          'class="w-full text-left px-3 py-2 hover:bg-purple-50 border-b border-taupe last:border-b-0">' +
           '<div class="font-extrabold text-forestDark text-[11px]">' + escapeAttr(m.name) + '</div>' +
           '<div class="text-[10px] font-semibold text-inkSoft">' + escapeAttr(m.generic || '-') + ' &bull; ' + escapeAttr(m.timing) + ' &bull; ' + escapeAttr(m.duration) + '</div>' +
         '</button>';
@@ -1185,6 +1420,30 @@
           dur: tr.querySelector('.rx-med-dur').value.trim()
         };
       }).filter(function(m) { return m.name.length > 0; });
+    }
+
+    function getCurrentFormRxData() {
+      return {
+        uhid: document.getElementById('rx-uhid').value.trim() || 'YF-1001',
+        patientName: document.getElementById('rx-pname').value.trim() || '-',
+        age: document.getElementById('rx-age').value.trim() || '-',
+        gender: document.getElementById('rx-gender').value,
+        date: document.getElementById('rx-date').value || todayISO,
+        doctorName: currentSession ? currentSession.name : 'Dr. Ahesan Ubed Khan',
+        doctorQual: currentSession ? currentSession.qual : 'BHMS, PGDCC',
+        doctorReg: currentSession ? currentSession.reg : 'To be verified',
+        complaints: document.getElementById('rx-complaints').value.trim() || '-',
+        diagnosis: document.getElementById('rx-diagnosis').value.trim() || '-',
+        temp: document.getElementById('rx-temp').value.trim() || '-',
+        pulse: document.getElementById('rx-pulse').value.trim() || '-',
+        bp: document.getElementById('rx-bp').value.trim() || '-',
+        spo2: document.getElementById('rx-spo2').value.trim() || '-',
+        systemic: document.getElementById('rx-systemic').value.trim() || '-',
+        test: document.getElementById('rx-test').value.trim() || '-',
+        instruction: document.getElementById('rx-instruction').value.trim() || '-',
+        followup: document.getElementById('rx-followup').value || '-',
+        meds: collectRxMeds()
+      };
     }
 
     function saveRxDraft() {
@@ -1234,7 +1493,8 @@
         openModal(
           'Prescription Saved',
           '<p class="text-xs font-semibold">Prescription <strong>' + record.id + '</strong> for <strong>' + escapeAttr(record.patientName) + '</strong> saved.</p>',
-          '<button type="button" onclick="closeModal(); printTwoUpA4();" class="px-4 py-2 rounded-full bg-crimson text-white text-xs font-extrabold">Print 2-Up A4</button>' +
+          '<button type="button" onclick="closeModal(); openRxZoomViewerById(\'' + record.id + '\');" class="px-4 py-2 rounded-full bg-[#5B21B6] text-white text-xs font-extrabold"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>View &amp; Zoom</button>' +
+          '<button type="button" onclick="closeModal(); printTwoUpA4();" class="px-4 py-2 rounded-full bg-royal text-white text-xs font-extrabold">Print 2-Up A4</button>' +
           '<button type="button" onclick="closeModal(); printSingleSlip();" class="px-4 py-2 rounded-full border-2 border-forest text-forestDark text-xs font-extrabold">Print Single A5</button>' +
           '<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full border border-taupe text-xs font-bold">Close</button>'
         );
@@ -1268,13 +1528,14 @@
       box.innerHTML = list.map(function(r) {
         return '<div class="card p-4 bg-white flex flex-wrap items-center justify-between gap-3 text-xs">' +
           '<div>' +
-            '<div class="font-extrabold text-forestDark text-sm">' + r.id + ' &bull; ' + escapeAttr(r.patientName) + ' <span class="font-mono text-crimson">(' + escapeAttr(r.uhid) + ')</span></div>' +
+            '<div class="font-extrabold text-forestDark text-sm">' + r.id + ' &bull; ' + escapeAttr(r.patientName) + ' <span class="font-mono text-royal">(' + escapeAttr(r.uhid) + ')</span></div>' +
             '<div class="text-inkSoft font-semibold mt-0.5">' + escapeAttr(r.diagnosis || 'General Consultation') + ' &bull; ' + r.date + ' &bull; ' + (r.meds ? r.meds.length : 0) + ' meds</div>' +
           '</div>' +
           '<div class="flex flex-wrap gap-2">' +
+            '<button type="button" onclick="openRxZoomViewerById(\'' + r.id + '\')" class="px-3 py-1.5 rounded-full bg-[#5B21B6] text-white font-extrabold hover:bg-royal transition"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>View &amp; Zoom Rx</button>' +
             '<button type="button" onclick="loadRxIntoForm(\'' + r.id + '\')" class="px-3 py-1.5 rounded-full border-2 border-taupe bg-ivory font-bold">View / Load</button>' +
-            '<button type="button" onclick="printRxById(\'' + r.id + '\')" class="px-3 py-1.5 rounded-full bg-crimson text-white font-extrabold">Print 2-Up A4</button>' +
-            '<button type="button" onclick="deletePrescription(\'' + r.id + '\')" class="px-3 py-1.5 rounded-full bg-red-100 text-crimson font-bold">Delete</button>' +
+            '<button type="button" onclick="printRxById(\'' + r.id + '\')" class="px-3 py-1.5 rounded-full bg-royal text-white font-extrabold">Print 2-Up A4</button>' +
+            '<button type="button" onclick="deletePrescription(\'' + r.id + '\')" class="px-3 py-1.5 rounded-full bg-purple-100 text-royal font-bold">Delete</button>' +
           '</div>' +
         '</div>';
       }).join('');
@@ -1328,7 +1589,7 @@
         dose: document.getElementById('mm-dose').value.trim(),
         duration: document.getElementById('mm-duration').value.trim() || '05 दिवस'
       });
-      saveJSON('yf_medicines', meds);
+      saveJSON('yf_medicines_v2', meds);
       document.getElementById('mm-name').value = '';
       document.getElementById('mm-generic').value = '';
       renderMedicineMaster();
@@ -1336,7 +1597,7 @@
     }
 
     function deleteMedicine(id) {
-      saveJSON('yf_medicines', getMedicines().filter(function(m) { return m.id !== id; }));
+      saveJSON('yf_medicines_v2', getMedicines().filter(function(m) { return m.id !== id; }));
       renderMedicineMaster();
       showToast('Medicine removed.');
     }
@@ -1355,7 +1616,7 @@
           '<td class="p-3 text-center">' + escapeAttr(m.timing) + '</td>' +
           '<td class="p-3">' + escapeAttr(m.dose) + '</td>' +
           '<td class="p-3 text-center">' + escapeAttr(m.duration) + '</td>' +
-          '<td class="p-3 text-center"><button type="button" onclick="deleteMedicine(\'' + m.id + '\')" class="text-crimson hover:text-crimsonDark"><i class="fa-solid fa-trash-can"></i></button></td>' +
+          '<td class="p-3 text-center"><button type="button" onclick="deleteMedicine(\'' + m.id + '\')" class="text-royal hover:text-royalDark"><i class="fa-solid fa-trash-can"></i></button></td>' +
         '</tr>';
       }).join('');
     }
@@ -1373,40 +1634,142 @@
       showToast('2nd Doctor login saved.');
     }
 
-    function buildSingleSlipHtml(copyLabel) {
-      const docName = currentSession ? currentSession.name : 'Dr. Ahesan Ubed Khan';
-      const docQual = currentSession ? currentSession.qual : 'BHMS, PGDCC';
-      const docReg = currentSession ? currentSession.reg : 'To be verified';
-      const rowsHtml = collectRxMeds().map(function(m) {
+    /* ---------------- SLIP RENDERING & ZOOM VIEWER ---------------- */
+    function buildSlipHtmlFromData(data, copyLabel, widthStyle) {
+      const meds = Array.isArray(data.meds) ? data.meds : [];
+      const rowsHtml = meds.map(function(m) {
         return '<tr>' +
           '<td style="border:1px solid #111;padding:2px 4px;font-weight:700;color:#111;">' + escapeAttr(m.name) + '</td>' +
           '<td style="border:1px solid #111;padding:2px 4px;text-align:center;font-weight:700;color:#111;">' + escapeAttr(m.time) + '<div style="font-size:6.5px;">सकाळ - दुपार - रात्री</div></td>' +
           '<td style="border:1px solid #111;padding:2px 4px;color:#111;">' + escapeAttr(m.dose) + '</td>' +
           '<td style="border:1px solid #111;padding:2px 4px;text-align:center;font-weight:700;color:#111;">' + escapeAttr(m.dur) + '</td></tr>';
       }).join('');
-      return '<div style="width:48.5%;box-sizing:border-box;padding:2.5mm;font-family:Arial,sans-serif;color:#111;font-size:9px;line-height:1.25;display:flex;flex-direction:column;justify-content:space-between;height:188mm;max-height:188mm;overflow:hidden;">' +
+      return '<div style="width:' + (widthStyle || '48.5%') + ';box-sizing:border-box;padding:2.5mm;font-family:Arial,sans-serif;color:#111;font-size:9px;line-height:1.25;display:flex;flex-direction:column;justify-content:space-between;min-height:188mm;height:188mm;max-height:188mm;overflow:hidden;background:#FFFFFF;">' +
         '<div>' +
           '<div style="display:flex;justify-content:space-between;border-bottom:2px solid #111815;padding-bottom:3px;margin-bottom:4px;">' +
-            '<div><div style="font-weight:800;font-size:11px;color:#111;">' + escapeAttr(docName) + '</div><div style="font-weight:800;font-size:8.5px;color:#B91C1C;">' + escapeAttr(docQual) + '</div><div style="font-size:7.5px;font-weight:700;">Reg.No: ' + escapeAttr(docReg) + '</div></div>' +
-            '<div style="text-align:right;"><div style="font-weight:800;font-size:11px;color:#111;">YASHFEEN CLINIC</div><div style="font-size:7.5px;font-weight:600;">Opp. Deep Cycle Zone, Warud Rd, Morshi</div><div style="font-size:7.5px;font-weight:700;">Ph: 9422583192 | 11–3 PM, 6–9 PM</div><div style="font-size:7px;font-weight:800;color:#B91C1C;">[' + copyLabel + ']</div></div>' +
+            '<div><div style="font-weight:800;font-size:11px;color:#111;">' + escapeAttr(data.doctorName) + '</div><div style="font-weight:800;font-size:8.5px;color:#7C3AED;">' + escapeAttr(data.doctorQual) + '</div><div style="font-size:7.5px;font-weight:700;">Reg.No: ' + escapeAttr(data.doctorReg) + '</div></div>' +
+            '<div style="text-align:right;"><div style="font-weight:800;font-size:11px;color:#111;">YASHFEEN CLINIC</div><div style="font-size:7.5px;font-weight:600;">Opp. Deep Cycle Zone, Warud Rd, Morshi</div><div style="font-size:7.5px;font-weight:700;">Ph: 9422583192 | 11–3 PM, 6–9 PM</div><div style="font-size:7px;font-weight:800;color:#7C3AED;">[' + copyLabel + ']</div></div>' +
           '</div>' +
           '<div style="display:flex;justify-content:space-between;background:#EBE5DA;padding:3px 5px;border:1px solid #333;font-size:8px;font-weight:700;margin-bottom:4px;">' +
-            '<span>UHID: ' + escapeAttr(document.getElementById('rx-uhid').value) + '</span><span>Name: ' + escapeAttr(document.getElementById('rx-pname').value || '-') + '</span><span>Age/Sex: ' + escapeAttr(document.getElementById('rx-age').value || '-') + '/' + escapeAttr(document.getElementById('rx-gender').value) + '</span><span>Date: ' + escapeAttr(document.getElementById('rx-date').value) + '</span>' +
+            '<span>UHID: ' + escapeAttr(data.uhid) + '</span><span>Name: ' + escapeAttr(data.patientName || '-') + '</span><span>Age/Sex: ' + escapeAttr(data.age || '-') + '/' + escapeAttr(data.gender) + '</span><span>Date: ' + escapeAttr(data.date) + '</span>' +
           '</div>' +
-          '<div style="margin-bottom:3px;"><b>Complaints:</b> ' + escapeAttr(document.getElementById('rx-complaints').value || '-') + '</div>' +
-          '<div style="margin-bottom:3px;"><b>O/E:</b> Temp: ' + escapeAttr(document.getElementById('rx-temp').value || '-') + ' | Pulse: ' + escapeAttr(document.getElementById('rx-pulse').value || '-') + ' | B.P.: ' + escapeAttr(document.getElementById('rx-bp').value || '-') + ' | SpO2: ' + escapeAttr(document.getElementById('rx-spo2').value || '-') + '</div>' +
-          '<div style="margin-bottom:3px;"><b>Systemic-Exam:</b> ' + escapeAttr(document.getElementById('rx-systemic').value || '-') + '</div>' +
-          '<div style="margin-bottom:4px;"><b>Diagnosis:</b> ' + escapeAttr(document.getElementById('rx-diagnosis').value || '-') + '</div>' +
-          '<div style="font-weight:800;font-size:12px;margin-bottom:2px;color:#B91C1C;">Rx</div>' +
+          '<div style="margin-bottom:3px;"><b>Complaints:</b> ' + escapeAttr(data.complaints || '-') + '</div>' +
+          '<div style="margin-bottom:3px;"><b>O/E:</b> Temp: ' + escapeAttr(data.temp || '-') + ' | Pulse: ' + escapeAttr(data.pulse || '-') + ' | B.P.: ' + escapeAttr(data.bp || '-') + ' | SpO2: ' + escapeAttr(data.spo2 || '-') + '</div>' +
+          '<div style="margin-bottom:3px;"><b>Systemic-Exam:</b> ' + escapeAttr(data.systemic || '-') + '</div>' +
+          '<div style="margin-bottom:4px;"><b>Diagnosis:</b> ' + escapeAttr(data.diagnosis || '-') + '</div>' +
+          '<div style="font-weight:800;font-size:12px;margin-bottom:2px;color:#7C3AED;">Rx</div>' +
           '<table style="width:100%;border-collapse:collapse;font-size:8px;margin-bottom:5px;"><thead><tr style="background:#F0E6D5;"><th style="border:1px solid #111;padding:2px 3px;text-align:left;">Medicine (Generic)</th><th style="border:1px solid #111;padding:2px 3px;text-align:center;">Timings</th><th style="border:1px solid #111;padding:2px 3px;text-align:left;">Doses</th><th style="border:1px solid #111;padding:2px 3px;text-align:center;">Duration</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
-          '<div style="margin-bottom:2px;"><b>Recommended Clinical Test:</b> ' + escapeAttr(document.getElementById('rx-test').value || '-') + '</div>' +
-          '<div style="margin-bottom:2px;"><b>Instruction:</b> ' + escapeAttr(document.getElementById('rx-instruction').value || '-') + '</div>' +
-          '<div><b>Follow Up Date:</b> ' + escapeAttr(document.getElementById('rx-followup').value || '-') + '</div>' +
+          '<div style="margin-bottom:2px;"><b>Recommended Clinical Test:</b> ' + escapeAttr(data.test || '-') + '</div>' +
+          '<div style="margin-bottom:2px;"><b>Instruction:</b> ' + escapeAttr(data.instruction || '-') + '</div>' +
+          '<div><b>Follow Up Date:</b> ' + escapeAttr(data.followup || '-') + '</div>' +
         '</div>' +
         '<div style="display:flex;justify-content:space-between;align-items:flex-end;border-top:1px solid #333;padding-top:4px;">' +
           '<div style="font-size:6.8px;max-width:68%;font-weight:600;">OR ANY OTHER GENERIC MEDICINE AS PER CHOICE OF PATIENT.<br/>किंवा रुग्णाच्या पसंतीप्रमाणे कोणतेही जेनेरिक मेडिसिन घ्यावे.</div>' +
-          '<div style="text-align:center;font-size:8px;"><div style="height:16px;"></div><b>' + escapeAttr(docName) + '</b><br/>Signature</div>' +
+          '<div style="text-align:center;font-size:8px;"><div style="height:16px;"></div><b>' + escapeAttr(data.doctorName) + '</b><br/>Signature</div>' +
         '</div></div>';
+    }
+
+    function buildSingleSlipHtml(copyLabel) {
+      return buildSlipHtmlFromData(getCurrentFormRxData(), copyLabel, '48.5%');
+    }
+
+    function openRxZoomViewerFromForm() {
+      rxZoomRecord = null;
+      rxZoomLevel = 100;
+      rxZoomMode = 'single';
+      const data = getCurrentFormRxData();
+      document.getElementById('rx-zoom-title').textContent = 'Prescription Preview — ' + (data.patientName !== '-' ? data.patientName : data.uhid);
+      document.getElementById('rx-zoom-subtitle').textContent = 'UHID: ' + data.uhid + ' • Date: ' + data.date;
+      const modal = document.getElementById('rx-zoom-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      renderRxZoomContent();
+    }
+
+    function openRxZoomViewerById(id) {
+      const r = getPrescriptions().find(function(x) { return x.id === id; });
+      if (!r) return;
+      rxZoomRecord = r;
+      rxZoomLevel = 100;
+      rxZoomMode = 'single';
+      document.getElementById('rx-zoom-title').textContent = r.id + ' — ' + r.patientName;
+      document.getElementById('rx-zoom-subtitle').textContent = 'UHID: ' + r.uhid + ' • Date: ' + r.date;
+      const modal = document.getElementById('rx-zoom-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      renderRxZoomContent();
+    }
+
+    function closeRxZoomViewer() {
+      const modal = document.getElementById('rx-zoom-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function setRxZoomMode(mode) {
+      rxZoomMode = mode;
+      const singleBtn = document.getElementById('rx-mode-single');
+      const twoupBtn = document.getElementById('rx-mode-twoup');
+      if (mode === 'single') {
+        singleBtn.className = 'px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-extrabold bg-royal text-white transition';
+        twoupBtn.className = 'px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-bold text-purple-200 hover:text-white transition';
+      } else {
+        twoupBtn.className = 'px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-extrabold bg-royal text-white transition';
+        singleBtn.className = 'px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-bold text-purple-200 hover:text-white transition';
+      }
+      renderRxZoomContent();
+    }
+
+    function adjustRxZoom(delta) {
+      rxZoomLevel = Math.min(200, Math.max(50, rxZoomLevel + delta));
+      applyRxZoomTransform();
+    }
+
+    function resetRxZoom() {
+      rxZoomLevel = 100;
+      applyRxZoomTransform();
+    }
+
+    function applyRxZoomTransform() {
+      document.getElementById('rx-zoom-percent').textContent = rxZoomLevel + '%';
+      const content = document.getElementById('rx-zoom-content');
+      content.style.transform = 'scale(' + (rxZoomLevel / 100) + ')';
+    }
+
+    function renderRxZoomContent() {
+      const data = rxZoomRecord || getCurrentFormRxData();
+      const content = document.getElementById('rx-zoom-content');
+      if (rxZoomMode === 'single') {
+        content.style.width = '148mm';
+        content.innerHTML = buildSlipHtmlFromData(data, 'Patient Copy', '100%');
+      } else {
+        content.style.width = '280mm';
+        content.innerHTML =
+          '<div style="display:flex;justify-content:space-between;align-items:stretch;width:100%;box-sizing:border-box;">' +
+            buildSlipHtmlFromData(data, 'Patient Copy', '48.5%') +
+            '<div style="border-left:1.5px dashed #333;margin:0 2mm;"></div>' +
+            buildSlipHtmlFromData(data, 'Clinic Copy', '48.5%') +
+          '</div>';
+      }
+      applyRxZoomTransform();
+    }
+
+    function printFromZoomViewer() {
+      const data = rxZoomRecord || getCurrentFormRxData();
+      if (rxZoomMode === 'single') {
+        document.getElementById('print-area').innerHTML =
+          '<div style="display:flex;justify-content:center;align-items:stretch;width:100%;height:190mm;max-height:190mm;overflow:hidden;box-sizing:border-box;">' +
+            buildSlipHtmlFromData(data, 'Patient Copy', '48.5%') +
+          '</div>';
+      } else {
+        document.getElementById('print-area').innerHTML =
+          '<div style="display:flex;justify-content:space-between;align-items:stretch;width:100%;height:190mm;max-height:190mm;overflow:hidden;box-sizing:border-box;">' +
+            buildSlipHtmlFromData(data, 'Patient Copy', '48.5%') +
+            '<div style="border-left:1.5px dashed #333;margin:0 2mm;"></div>' +
+            buildSlipHtmlFromData(data, 'Clinic Copy', '48.5%') +
+          '</div>';
+      }
+      window.print();
     }
 
     function printTwoUpA4() {
@@ -1437,7 +1800,7 @@
         '<div class="card p-4 bg-white"><div class="text-[11px] font-bold uppercase tracking-wider text-inkSoft">Appointments</div><div class="font-editorial text-3xl font-bold text-forestDark mt-1">' + apts.length + '</div></div>' +
         '<div class="card p-4 bg-white"><div class="text-[11px] font-bold uppercase tracking-wider text-inkSoft">Prescriptions</div><div class="font-editorial text-3xl font-bold text-forestDark mt-1">' + getPrescriptions().length + '</div></div>' +
         '<div class="card p-4 bg-white"><div class="text-[11px] font-bold uppercase tracking-wider text-inkSoft">Revenue</div><div class="font-editorial text-3xl font-bold text-emerald-700 mt-1">₹' + revenue + '</div></div>' +
-        '<div class="card p-4 bg-white"><div class="text-[11px] font-bold uppercase tracking-wider text-inkSoft">Expenses</div><div class="font-editorial text-3xl font-bold text-crimson mt-1">₹' + expenses + '</div></div>';
+        '<div class="card p-4 bg-white"><div class="text-[11px] font-bold uppercase tracking-wider text-inkSoft">Expenses</div><div class="font-editorial text-3xl font-bold text-royal mt-1">₹' + expenses + '</div></div>';
       switchAdminTab('apts');
     }
 
@@ -1445,12 +1808,12 @@
       document.querySelectorAll('.admin-tab').forEach(function(b) {
         b.className = 'admin-tab px-4 py-2 rounded-full text-xs font-bold bg-white border-2 border-taupe whitespace-nowrap';
       });
-      document.getElementById('atab-' + tab).className = 'admin-tab px-4 py-2 rounded-full text-xs font-extrabold bg-crimson text-white whitespace-nowrap';
+      document.getElementById('atab-' + tab).className = 'admin-tab px-4 py-2 rounded-full text-xs font-extrabold bg-royal text-white whitespace-nowrap';
       const box = document.getElementById('admin-tab-content');
 
       if (tab === 'apts') {
         const rows = getAppointments().map(function(a) {
-          return '<tr><td class="p-3 font-mono font-bold">' + a.id + '</td><td class="p-3 font-bold">' + escapeAttr(a.name) + '</td><td class="p-3">' + escapeAttr(a.doctorName) + '</td><td class="p-3">' + a.date + ' ' + a.slot + '</td><td class="p-3 font-bold text-crimson">' + a.status + '</td></tr>';
+          return '<tr><td class="p-3 font-mono font-bold">' + a.id + '</td><td class="p-3 font-bold">' + escapeAttr(a.name) + '</td><td class="p-3">' + escapeAttr(a.doctorName) + '</td><td class="p-3">' + a.date + ' ' + a.slot + '</td><td class="p-3 font-bold text-royal">' + a.status + '</td></tr>';
         }).join('');
         box.innerHTML = '<div class="card bg-white overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-sand font-bold"><tr><th class="p-3">ID</th><th class="p-3">Patient</th><th class="p-3">Doctor</th><th class="p-3">Date &amp; Slot</th><th class="p-3">Status</th></tr></thead><tbody class="divide-y divide-taupe font-semibold">' + rows + '</tbody></table></div>';
       } else if (tab === 'billing') {
@@ -1460,37 +1823,37 @@
         box.innerHTML = '<div class="card bg-white overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-sand font-bold"><tr><th class="p-3">Receipt</th><th class="p-3">Patient</th><th class="p-3">Doctor</th><th class="p-3">Mode</th><th class="p-3">Amount</th></tr></thead><tbody class="divide-y divide-taupe font-semibold">' + rows + '</tbody></table></div>';
       } else if (tab === 'expenses') {
         const rows = getExpenses().map(function(x) {
-          return '<tr><td class="p-3 font-bold">' + escapeAttr(x.title) + '</td><td class="p-3">' + x.date + '</td><td class="p-3 font-extrabold text-crimson">₹' + x.amount + '</td><td class="p-3 text-right"><button type="button" onclick="deleteExpense(\'' + x.id + '\')" class="text-crimson"><i class="fa-solid fa-trash-can"></i></button></td></tr>';
+          return '<tr><td class="p-3 font-bold">' + escapeAttr(x.title) + '</td><td class="p-3">' + x.date + '</td><td class="p-3 font-extrabold text-royal">₹' + x.amount + '</td><td class="p-3 text-right"><button type="button" onclick="deleteExpense(\'' + x.id + '\')" class="text-royal"><i class="fa-solid fa-trash-can"></i></button></td></tr>';
         }).join('');
         box.innerHTML =
           '<form onsubmit="addExpense(event)" class="card p-4 bg-white flex flex-wrap gap-3 text-xs">' +
             '<input id="exp-title" type="text" required placeholder="Expense title" class="flex-1 min-w-[160px] rounded-xl border-2 border-taupe bg-ivory px-3 py-2 font-bold" />' +
             '<input id="exp-amt" type="number" required placeholder="Amount (₹)" class="w-36 rounded-xl border-2 border-taupe bg-ivory px-3 py-2 font-bold" />' +
-            '<button type="submit" class="px-5 py-2 rounded-full bg-crimson text-white font-extrabold">Add Expense</button>' +
+            '<button type="submit" class="px-5 py-2 rounded-full bg-royal text-white font-extrabold">Add Expense</button>' +
           '</form>' +
           '<div class="card bg-white overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-sand font-bold"><tr><th class="p-3">Title</th><th class="p-3">Date</th><th class="p-3">Amount</th><th class="p-3"></th></tr></thead><tbody class="divide-y divide-taupe font-semibold">' + rows + '</tbody></table></div>';
       } else if (tab === 'inventory') {
         const rows = getInventory().map(function(i) {
           const low = Number(i.qty) <= Number(i.minQty);
-          return '<tr><td class="p-3 font-bold">' + escapeAttr(i.name) + '</td><td class="p-3">' + i.qty + '</td><td class="p-3">' + (low ? '<span class="px-2 py-0.5 rounded-full bg-red-100 text-crimson font-extrabold text-[10px]">Low Stock</span>' : '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-extrabold text-[10px]">In Stock</span>') + '</td><td class="p-3 text-right"><button type="button" onclick="deleteInventory(\'' + i.id + '\')" class="text-crimson"><i class="fa-solid fa-trash-can"></i></button></td></tr>';
+          return '<tr><td class="p-3 font-bold">' + escapeAttr(i.name) + '</td><td class="p-3">' + i.qty + '</td><td class="p-3">' + (low ? '<span class="px-2 py-0.5 rounded-full bg-purple-100 text-royal font-extrabold text-[10px]">Low Stock</span>' : '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-extrabold text-[10px]">In Stock</span>') + '</td><td class="p-3 text-right"><button type="button" onclick="deleteInventory(\'' + i.id + '\')" class="text-royal"><i class="fa-solid fa-trash-can"></i></button></td></tr>';
         }).join('');
         box.innerHTML =
           '<form onsubmit="addInventory(event)" class="card p-4 bg-white flex flex-wrap gap-3 text-xs">' +
             '<input id="inv-name" type="text" required placeholder="Item name" class="flex-1 min-w-[160px] rounded-xl border-2 border-taupe bg-ivory px-3 py-2 font-bold" />' +
             '<input id="inv-qty" type="number" required placeholder="Qty" class="w-24 rounded-xl border-2 border-taupe bg-ivory px-3 py-2 font-bold" />' +
             '<input id="inv-min" type="number" required value="5" placeholder="Min Qty" class="w-24 rounded-xl border-2 border-taupe bg-ivory px-3 py-2 font-bold" />' +
-            '<button type="submit" class="px-5 py-2 rounded-full bg-crimson text-white font-extrabold">Add Item</button>' +
+            '<button type="submit" class="px-5 py-2 rounded-full bg-royal text-white font-extrabold">Add Item</button>' +
           '</form>' +
           '<div class="card bg-white overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-sand font-bold"><tr><th class="p-3">Item</th><th class="p-3">Qty</th><th class="p-3">Status</th><th class="p-3"></th></tr></thead><tbody class="divide-y divide-taupe font-semibold">' + rows + '</tbody></table></div>';
       } else if (tab === 'reports') {
         box.innerHTML =
           '<div class="card p-6 bg-white flex flex-wrap items-center justify-between gap-4">' +
             '<div><h4 class="font-editorial text-xl font-bold text-forestDark">Export Clinic Data (CSV)</h4><p class="text-xs font-semibold text-inkSoft">Download all appointments, doctors, dates, and statuses.</p></div>' +
-            '<button type="button" onclick="exportAppointmentsCSV()" class="px-6 py-2.5 rounded-full bg-crimson text-white text-xs font-extrabold">Download CSV Report</button>' +
+            '<button type="button" onclick="exportAppointmentsCSV()" class="px-6 py-2.5 rounded-full bg-royal text-white text-xs font-extrabold">Download CSV Report</button>' +
           '</div>';
       } else if (tab === 'audit') {
         box.innerHTML = '<div class="card p-5 bg-white space-y-2 text-xs font-semibold">' + getAuditLogs().map(function(l) {
-          return '<div class="flex gap-3 border-b border-taupe pb-2"><span class="font-mono text-crimson font-extrabold">' + l.time + '</span><span>' + escapeAttr(l.text) + '</span></div>';
+          return '<div class="flex gap-3 border-b border-taupe pb-2"><span class="font-mono text-royal font-extrabold">' + l.time + '</span><span>' + escapeAttr(l.text) + '</span></div>';
         }).join('') + '</div>';
       }
     }
@@ -1539,9 +1902,9 @@
         '<div class="card bg-white overflow-x-auto"><div class="p-4 border-b-2 border-taupe font-editorial text-xl font-bold text-forestDark">Today\'s Queue</div>' +
           '<table class="w-full text-left text-xs"><thead class="bg-sand font-bold"><tr><th class="p-3">Slot</th><th class="p-3">Patient</th><th class="p-3">Doctor</th><th class="p-3">Status</th><th class="p-3">Actions</th></tr></thead><tbody class="divide-y divide-taupe font-semibold">' +
           apts.map(function(a) {
-            return '<tr><td class="p-3 font-mono font-extrabold">' + a.slot + '</td><td class="p-3 font-bold">' + escapeAttr(a.name) + '</td><td class="p-3">' + escapeAttr(a.doctorName) + '</td><td class="p-3 text-crimson font-bold">' + a.status + '</td><td class="p-3 flex flex-wrap gap-2">' +
+            return '<tr><td class="p-3 font-mono font-extrabold">' + a.slot + '</td><td class="p-3 font-bold">' + escapeAttr(a.name) + '</td><td class="p-3">' + escapeAttr(a.doctorName) + '</td><td class="p-3 text-royal font-bold">' + a.status + '</td><td class="p-3 flex flex-wrap gap-2">' +
               '<button type="button" onclick="receptionCheckIn(\'' + a.id + '\')" class="px-3 py-1.5 rounded-full bg-sand text-ink font-bold">Check-In</button>' +
-              '<button type="button" onclick="receptionCollectFee(\'' + a.id + '\')" class="px-3 py-1.5 rounded-full bg-crimson text-white font-extrabold">Collect Fee</button>' +
+              '<button type="button" onclick="receptionCollectFee(\'' + a.id + '\')" class="px-3 py-1.5 rounded-full bg-royal text-white font-extrabold">Collect Fee</button>' +
             '</td></tr>';
           }).join('') +
           '</tbody></table></div>';
